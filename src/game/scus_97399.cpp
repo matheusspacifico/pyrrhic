@@ -8,19 +8,29 @@
 // Addresses were identified by PS2Recomp's analyzer (SDK signature scan) on the user's own
 // ELF and are only valid for the build matched by the descriptor at the bottom.
 //
-// Known gap (docs/M1-NOTES.md): the game's file requests travel through its sound driver's
-// RPC service to a game-specific IOP module, and the stock IOP layer does not answer them,
-// so boot stops at the first file load. Nothing here works around that yet.
+// Beyond the SDK bindings this file works around three gaps of the stock runtime that
+// stopped the boot (docs/M1-NOTES.md, "Boot on PC"): no GS FINISH interrupt, a
+// controller-bus IOP service that never answers, and the game's own file module, which
+// is replaced natively in scus_97399_files.cpp.
 #include "game_overrides.h"
+#include "scus_97399_files.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "runtime/ee_scheduler.h"
 #include "runtime/ps2_memory.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 #include <iostream>
+#include <map>
 #include <string>
+#include <thread>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -69,8 +79,10 @@ namespace
 
     // SDK routine that asks the drive whether the disc is dual layer and where the second
     // layer starts: (int *isDual, uint32_t *layer1Start) -> nonzero on success. The runtime
-    // has no handler for it. ASSUMPTION: reporting a single-layer disc is acceptable because
-    // the runner serves both layers' files by name from one directory.
+    // has no handler for it. The game only forwards the two values to its file module,
+    // which uses them to find the second archive on the disc; the native file service
+    // opens both archives by name instead, so "single layer" is a safe answer (checked by
+    // booting with a file taken from the second archive, docs/M1-NOTES.md).
     constexpr uint32_t kReadDvdDualInfoAddress = 0x0027AB00u;
 
     void readDvdDualInfo(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -119,7 +131,16 @@ namespace
                       << std::dec << " send=" << getRegU32(ctx, 8) << " recv=" << getRegU32(ctx, 10)
                       << std::endl;
         }
+        const bool traced = g_rpcTraceBudget > 0;
+        const auto start = std::chrono::steady_clock::now();
         g_runtimeSifCallRpc(rdram, ctx, runtime);
+        if (traced)
+        {
+            const auto micros = std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - start).count();
+            std::cerr << "[pyrrhic:rpc]   -> " << static_cast<int32_t>(getRegU32(ctx, 2)) << " after " << micros
+                      << " us, pc=0x" << std::hex << ctx->pc << std::dec << std::endl;
+        }
     }
 
     // SDK debug-console write: (const char *text, int length) -> bytes written. The SDK
@@ -203,6 +224,127 @@ namespace
         SET_GPR_U32(ctx, 29, savedSp);
     }
 
+    // The game's GS interrupt handler watches for the FINISH event of the display list sent
+    // last and moves a "draw pending" word from 1 to 2; several places in the game spin
+    // until that has happened (two routines of their own and loops inlined elsewhere).
+    // The runtime sets the FINISH bit in the GS status register when a list has been
+    // processed but raises no GS interrupt, so the handler never runs. Raise it through
+    // the scheduler: on entry to the two wait routines (no delay) and from the game's
+    // vertical-blank handler (covers the inlined loops, at most one field late). The
+    // original routines run unchanged afterwards.
+    constexpr uint32_t kDrawWaitAddresses[] = {
+        0x00183878u, // wait routine
+        0x0017A2A0u, // end-of-frame routine, waits first
+        0x00182F28u, // vertical-blank interrupt handler
+    };
+    constexpr int kDrawWaitCount = 3;
+    constexpr uint32_t kDrawPendingAddress = 0x0029C7D0u;
+    constexpr uint32_t kIntcCauseGs = 0u;
+    constexpr uint64_t kGsCsrFinish = 0x2u;
+    PS2Runtime::RecompiledFunction g_originalDrawWait[kDrawWaitCount] = {};
+    uint64_t g_drawWaitRaised[kDrawWaitCount] = {};
+    bool g_traceFrames = false;
+
+    // PYRRHIC_PROFILE=1: a host thread samples the main guest thread's program counter
+    // every millisecond and prints the busiest 256-byte code blocks every 20 seconds.
+    // Diagnostic only; the read of the counter is deliberately unsynchronised.
+    std::atomic<const R5900Context *> g_profiledContext{nullptr};
+
+    void profileLoop()
+    {
+        std::map<uint32_t, uint32_t> blocks;
+        std::map<uint32_t, uint32_t> returns;
+        uint32_t samples = 0;
+        auto nextReport = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        for (;;)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            const R5900Context *ctx = g_profiledContext.load(std::memory_order_relaxed);
+            if (ctx == nullptr)
+            {
+                continue;
+            }
+            ++blocks[ctx->pc >> 8];
+            ++returns[getRegU32(ctx, 31) >> 8];
+            ++samples;
+            if (std::chrono::steady_clock::now() < nextReport)
+            {
+                continue;
+            }
+            for (const auto *table : {&blocks, &returns})
+            {
+                std::vector<std::pair<uint32_t, uint32_t>> sorted(table->begin(), table->end());
+                std::sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+                std::cerr << (table == &blocks ? "[pyrrhic:profile] pc " : "[pyrrhic:profile] ra ") << samples << " samples:";
+                for (size_t i = 0; i < sorted.size() && i < 12; ++i)
+                {
+                    std::cerr << " 0x" << std::hex << (sorted[i].first << 8) << std::dec << "=" << sorted[i].second;
+                }
+                std::cerr << std::endl;
+            }
+            blocks.clear();
+            returns.clear();
+            samples = 0;
+            nextReport += std::chrono::seconds(20);
+        }
+    }
+
+    template <int Index>
+    void drawWait(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (Index == 1)
+        {
+            g_profiledContext.store(ctx, std::memory_order_relaxed);
+        }
+        uint32_t pending = 0u;
+        if (const uint8_t *src = getConstMemPtr(rdram, kDrawPendingAddress))
+        {
+            std::memcpy(&pending, src, sizeof(pending));
+        }
+        if (pending == 1u)
+        {
+            // Measured: the bit is always set by the time the game gets here.
+            const std::atomic<uint64_t> &csr = runtime->memory().gs().csr;
+            if ((csr.load() & kGsCsrFinish) != 0u)
+            {
+                runtime->eeScheduler().dispatchIrq(false, kIntcCauseGs);
+                ++g_drawWaitRaised[Index];
+            }
+        }
+        if (Index == 1 && g_traceFrames)
+        {
+            // End-of-frame routine: report pacing every 60 frames.
+            static auto last = std::chrono::steady_clock::now();
+            static uint32_t frames = 0;
+            if (++frames % 60u == 0u)
+            {
+                const auto now = std::chrono::steady_clock::now();
+                std::cerr << "[pyrrhic:frame] " << frames << " frames, last 60 in "
+                          << std::chrono::duration_cast<std::chrono::milliseconds>(now - last).count()
+                          << " ms; gs irq raised wait/frame/vblank " << g_drawWaitRaised[0] << "/"
+                          << g_drawWaitRaised[1] << "/" << g_drawWaitRaised[2] << std::endl;
+                last = now;
+            }
+        }
+        g_originalDrawWait[Index](rdram, ctx, runtime);
+    }
+
+    // SDK controller-bus routine: (socket) -> 1 when a device is connected on that socket,
+    // 3 otherwise. The SDK's memory-card routines ask it first and give up at once on 3;
+    // on 1 they send a request to the controller-bus IOP service and wait for the reply.
+    // That service is one of the original IOP modules running on the IOP interpreter
+    // without the serial hardware behind it, and its request handler never completes, which
+    // freezes the whole runtime. Report "nothing connected" until pads and memory cards
+    // are implemented natively (M3/M6).
+    constexpr uint32_t kDbcGetConnectionAddress = 0x0027B2B8u;
+
+    void dbcGetConnection(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        (void)rdram;
+        (void)runtime;
+        setReturnS32(ctx, 3);
+    }
+
     void applyScus97399(PS2Runtime &runtime)
     {
         for (const Binding &binding : kSdkBindings)
@@ -215,6 +357,7 @@ namespace
         runtime.replaceFunction(kReadDvdDualInfoAddress, readDvdDualInfo);
 
         runtime.replaceFunction(kTtyWriteAddress, ttyWrite);
+        runtime.replaceFunction(kDbcGetConnectionAddress, dbcGetConnection);
 
         if (std::getenv("PYRRHIC_TRACE_RPC") != nullptr)
         {
@@ -224,6 +367,24 @@ namespace
             {
                 runtime.replaceFunction(kSifBindRpcAddress, tracedSifBindRpc);
                 runtime.replaceFunction(kSifCallRpcAddress, tracedSifCallRpc);
+            }
+        }
+
+        pyrrhic::game::installScus97399FileService(runtime);
+
+        g_traceFrames = std::getenv("PYRRHIC_TRACE_FRAMES") != nullptr;
+        if (std::getenv("PYRRHIC_PROFILE") != nullptr)
+        {
+            std::thread(profileLoop).detach();
+        }
+        static constexpr PS2Runtime::RecompiledFunction kDrawWaits[kDrawWaitCount] = {
+            drawWait<0>, drawWait<1>, drawWait<2>};
+        for (int i = 0; i < kDrawWaitCount; ++i)
+        {
+            g_originalDrawWait[i] = runtime.lookupFunction(kDrawWaitAddresses[i]);
+            if (g_originalDrawWait[i] != nullptr)
+            {
+                runtime.replaceFunction(kDrawWaitAddresses[i], kDrawWaits[i]);
             }
         }
 
