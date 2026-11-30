@@ -97,8 +97,10 @@ namespace pyrrhic::game
         constexpr uint32_t kStatusFilePosition = 0x0Cu;
         constexpr uint32_t kStatusFileName = 0x20u;
         constexpr uint32_t kStatusFileNameSize = 0x10u;
-        constexpr uint32_t kStatusDiscState = 0x278u;    // 2: being checked, 3: verified
-        constexpr uint32_t kDiscVerified = 3u;
+        constexpr uint32_t kStatusDiscState = 0x278u;    // 2: being checked, 3: wrong disc (measured)
+        // Measured on the PC runner: with 3 the game shows its wrong-disc screen, with 2 it
+        // waits, with 0, 1, 4 or 5 it carries on to the main menu. 1 is used.
+        constexpr uint32_t kDiscAccepted = 1u;
         constexpr uint32_t kStatusCounterCopy = 0x27Cu;
 
         struct Completion
@@ -163,7 +165,7 @@ namespace pyrrhic::game
             const uint32_t counter = readGuestU32(rdram, block + kStatusCounter) + 1u;
             writeGuestU32(rdram, block + kStatusCounter, counter);
             writeGuestU32(rdram, block + kStatusCounterCopy, counter);
-            writeGuestU32(rdram, block + kStatusDiscState, kDiscVerified);
+writeGuestU32(rdram, block + kStatusDiscState, kDiscAccepted);
         }
 
         void publishFile(uint8_t *rdram, int handle)
