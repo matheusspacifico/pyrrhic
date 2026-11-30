@@ -5,8 +5,9 @@ recompilation with [PS2Recomp](tools/PS2Recomp). Game logic is recompiled MIPS -
 hardware (GS/VU1, SPU2, IOP, pad) is replaced by 3DS-native code. Public GPL-3.0 repo; users
 supply their own disc image.
 
-**Current milestone: M1** (PC recompilation pipeline; next step is the PC runner target in
-`src/platform/pc/`). Update this line when the milestone or next step changes.
+**Current milestone: M1** (PC recompilation pipeline; the PC runner builds and boots to a
+start-up frame; next step is the IOP file-request blocker in `docs/M1-NOTES.md`). Update this
+line when the milestone or next step changes.
 
 Docs - read only what the task needs:
 - `docs/ROADMAP.md` - milestones and exit criteria
@@ -55,10 +56,17 @@ scripts/check-no-game-data.sh [--all]    # game-data guard
 scripts/deploy-3dslink.sh [file] [ip]    # send .3dsx to the 3DS (HBL netloader, press Y)
 
 scripts/build-ps2recomp.sh [--test]      # PS2Recomp host tools -> build/ps2recomp
-scripts/extract-elf.sh [image.iso]       # user's disc -> generated/disc/SCUS_973.99
+scripts/extract-elf.sh [--all] [image.iso]   # user's disc -> generated/disc/ (--all: every file)
 scripts/ghidra-export.sh                 # ELF -> generated/config/gow.toml + CSV (headless Ghidra)
-build/ps2recomp/ps2xRecomp/ps2_recomp generated/config/gow.toml   # -> generated/recomp/
+scripts/fix-function-map.py [--trim-labels]  # -> generated/config-fixed/ (or config-trim/)
+build/ps2recomp/ps2xRecomp/ps2_recomp generated/config-fixed/gow.toml   # -> generated/recomp/
+scripts/build-pc.sh                      # PC runner -> build/pc/pyrrhic_pc (full build ~10 min)
+scripts/run-pc.sh [seconds]              # boot it against generated/disc, summarise the log
 ```
+
+Trimmed variant: `ps2_recomp generated/config-trim/gow.toml`, then
+`BUILD_DIR=build/pc-trim scripts/build-pc.sh -DPYRRHIC_RECOMP_DIR=$PWD/generated/recomp-trim`.
+`PYRRHIC_TRACE_RPC=1` prints the game's SIF RPC binds/calls; boot logs are game-derived.
 
 There is no 3DS build yet (created in M2); add it here when it exists.
 

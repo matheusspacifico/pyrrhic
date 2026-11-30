@@ -23,3 +23,6 @@ Newest last. One line of "what", one of "why". Reversals get a new entry.
 | 17 | 2026-11-29 | M2 thresholds accepted: <= 25 ms logic frame, >= 8 MB free, 20 fps target on Old 3DS | Agreed before measuring. |
 | 18 | 2026-11-29 | One-line conventional commits, no body (Co-Authored-By trailer allowed); never push without being asked | Owner preference. |
 | 19 | 2026-11-29 | App icon = helmet artwork; banner = temple artwork (AI-generated, original) | Helmet reads best at 48x48. Crossed-blades variant kept as an alternate. |
+| 20 | 2026-11-30 | PC runner is our own CMake target that consumes the submodule with `add_subdirectory`; generated code is a separate object library | Keeps the submodule untouched and handwritten edits from recompiling 180 MB of generated C++. |
+| 21 | 2026-11-30 | SDK routines in the stripped ELF are rebound at run time from `src/game/` overrides, not through recompiler config stubs | A binding change relinks in seconds; a config change costs a 7-10 minute rebuild. Direct jumps to a rebound routine would bypass it (none seen so far). |
+| 22 | 2026-11-30 | The Ghidra map is post-processed by `scripts/fix-function-map.py` (gap functions always; label trimming optional) | Auto-analysis misses pointer-only routines; trimming is recommended for M2 but not yet the default (M1-NOTES.md). |

@@ -11,19 +11,23 @@ devkitPro toolchain builds a `.3dsx`; repo, submodule, docs and game-data guard 
 
 Goal: the game's ELF recompiles and boots on PC with stock PS2Recomp.
 
-Done: host tools build, ELF extraction, Ghidra export, recompilation (scripts in CLAUDE.md,
-results in `docs/M1-NOTES.md`).
+Done: host tools build, ELF extraction, Ghidra export, function-map fixes, recompilation,
+PC runner (`src/platform/pc/`), first boot (scripts in CLAUDE.md, results in
+`docs/M1-NOTES.md`).
 
-Next: PC runner target (our CMake, in `src/platform/pc/`) that compiles `generated/recomp/`
-and links `ps2_runtime` without touching the submodule.
+Open: the game's file requests to its own IOP module are not answered by the stock IOP
+layer, so boot stops before the main loop (M1-NOTES.md, blocker 7). Needs a decision: fix in
+the PS2Recomp fork or implement the file service natively (same question as M3).
 
 Exit criteria:
 - [x] `ps2x_tests` passes locally (523/523, 2026-11-29).
 - [x] Recompiler finishes with zero fatal errors; stats recorded (docs/M1-NOTES.md).
-- [ ] Generated code compiles and links on PC.
+- [x] Generated code compiles and links on PC (606 s, 132 MB; 421 s, 75 MB with trimmed labels).
 - [ ] Runner reaches the game's main loop (first vsync wait / first GS frame submitted), even
-      if nothing is drawn correctly.
-- [ ] List of unimplemented syscalls/stubs/IRX modules hit during boot is written down.
+      if nothing is drawn correctly. PARTIAL: a start-up frame is submitted and presented,
+      but the main loop is not reached (blocked on file I/O through the IOP).
+- [x] List of unimplemented syscalls/stubs/IRX modules hit during boot is written down
+      (up to the point the boot stops).
 - [ ] `scripts/check-no-game-data.sh --all` is clean.
 
 Stretch: title screen or first in-game frame visible on PC.
