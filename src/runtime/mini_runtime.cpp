@@ -17,17 +17,17 @@ namespace pyrrhic::mini
         constexpr uint32_t kMaxKernelNames = 96u;
         constexpr uint32_t kIoSize = PS2_IO_SIZE;
         constexpr uint32_t kGsSize = PS2_GS_PRIV_REG_SIZE;
-        constexpr uint32_t kGsCsr = 0x1000u;       // offset of the GS status register
-        constexpr uint64_t kGsCsrFinish = 0x2ull;  // "display list finished" event bit
-        constexpr uint32_t kDmacFirst = 0x8000u;   // DMA channel registers, offsets in the I/O page
+        constexpr uint32_t kGsCsr = 0x1000u;
+        constexpr uint64_t kGsCsrFinish = 0x2ull;
+        constexpr uint32_t kDmacFirst = 0x8000u;
         constexpr uint32_t kDmacLast = 0xE000u;
-        constexpr uint32_t kDmacStart = 0x100u;    // "transfer running" bit of a channel control register
+        constexpr uint32_t kDmacStart = 0x100u;
 
         struct State
         {
             uint8_t *rdram = nullptr;
             uint8_t *scratchpad = nullptr;
-            uint8_t *io = nullptr; // I/O page followed by the GS privileged registers
+            uint8_t *io = nullptr;
             Counters counters = {};
             uint64_t cycles = 0;
             uint64_t nextVblank = kCyclesPerField;
@@ -67,7 +67,6 @@ namespace pyrrhic::mini
             }
         }
 
-        // Where a special address lives on the host, or null. `size` bytes must fit.
         uint8_t *specialPointer(uint32_t address, uint32_t size, bool write)
         {
             if (ps2IsScratchpadAddress(address))
@@ -102,7 +101,6 @@ namespace pyrrhic::mini
                 std::memcpy(&value, src, sizeof(T));
                 if (src == g.io + kIoSize + kGsCsr && sizeof(T) >= 4)
                 {
-                    // The GS has always finished: nothing is drawn here.
                     uint32_t low;
                     std::memcpy(&low, &value, sizeof(low));
                     low |= static_cast<uint32_t>(kGsCsrFinish);
@@ -130,7 +128,6 @@ namespace pyrrhic::mini
             const uint32_t offset = static_cast<uint32_t>(dst - g.io);
             if (sizeof(T) == 4 && offset >= kDmacFirst && offset < kDmacLast && (offset & 0xFFu) == 0u)
             {
-                // Channel control register: the transfer is over as soon as it is started.
                 uint32_t control;
                 std::memcpy(&control, dst, sizeof(control));
                 control &= ~kDmacStart;
@@ -258,7 +255,7 @@ namespace pyrrhic::mini
         const bool nested = g.inHandler;
         if (nested)
         {
-            return 0u; // handlers do not nest
+            return 0u;
         }
         std::memset(static_cast<void *>(&context), 0, sizeof(context));
         context.pc = handler;
@@ -305,10 +302,6 @@ namespace pyrrhic::mini
     }
 }
 
-// ---------------------------------------------------------------------------------------
-// The PS2Runtime entry points that recompiled code calls. Same contracts as PS2Recomp's.
-// ---------------------------------------------------------------------------------------
-
 using namespace pyrrhic::mini;
 
 bool PS2Runtime::dispatchGuestBranch(uint8_t *rdram, R5900Context *ctx, uint32_t targetPc, uint32_t sourcePc,
@@ -317,14 +310,13 @@ bool PS2Runtime::dispatchGuestBranch(uint8_t *rdram, R5900Context *ctx, uint32_t
     (void)sourcePc;
     (void)debugName;
     ctx->pc = targetPc;
-    // A dispatch is a safe point: leave for the run loop when a vertical blank is due.
     if (detail::chargeCycles(8u))
     {
         return false;
     }
     if (kind != GuestBranchKind::DirectCall && kind != GuestBranchKind::IndirectCall)
     {
-        return false; // jumps continue from the run loop
+        return false;
     }
 
     const GuestFunction target = lookup(targetPc);
@@ -343,7 +335,7 @@ bool PS2Runtime::dispatchGuestBranch(uint8_t *rdram, R5900Context *ctx, uint32_t
     }
     if (ctx->pc == targetPc)
     {
-        ctx->pc = fallthroughPc; // host routine that returned without touching pc
+        ctx->pc = fallthroughPc;
     }
     return ctx->pc == fallthroughPc;
 }
@@ -397,9 +389,6 @@ void PS2Runtime::handleTLBR(uint8_t *, R5900Context *) {}
 void PS2Runtime::handleTLBWI(uint8_t *, R5900Context *) {}
 void PS2Runtime::handleTLBWR(uint8_t *, R5900Context *) {}
 
-// The kernel calls and SDK stubs that this game's kernel-call wrappers are bound to: count
-// the call and return 0 ("ok"). (PS2Recomp's full lists cannot be instantiated wholesale:
-// one of them names a routine twice.)
 #define PYR_MINI_CALL(name)                                             \
     void name(uint8_t *, R5900Context *ctx, PS2Runtime *)               \
     {                                                                   \

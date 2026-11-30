@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-# Build the PC runner (generated/recomp + PS2Recomp's ps2_runtime) into build/pc.
-#   scripts/build-pc.sh [extra cmake -D options]
-# Env: BUILD_DIR (default build/pc), BUILD_TYPE (default Release), JOBS (default nproc).
-# The build log with wall-clock time goes to <BUILD_DIR>/build.log.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 BUILD="${BUILD_DIR:-$ROOT/build/pc}"
 JOBS="${JOBS:-$(nproc)}"
 
-# Reuse the third-party sources already fetched by scripts/build-ps2recomp.sh, if present.
 DEPS="$ROOT/build/ps2recomp/_deps"
 REUSE=()
 [ -d "$DEPS/raylib-src" ] && REUSE+=("-DFETCHCONTENT_SOURCE_DIR_RAYLIB=$DEPS/raylib-src")

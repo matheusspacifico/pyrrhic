@@ -82,7 +82,6 @@ def main() -> int:
     def word(address: int) -> int:
         return struct.unpack_from("<I", elf, text_offset + address - text_start)[0]
 
-    # --- 1. gap functions
     gaps = find_gaps([(s, e) for _, s, e in rows], text_start, text_end)
     gap_starts = [a for a, _ in gaps]
 
@@ -91,26 +90,26 @@ def main() -> int:
         return i >= 0 and gaps[i][0] <= address < gaps[i][1]
 
     targets = set()
-    for name, kind, addr, offset, size in sections:  # code pointers stored in data
+    for name, kind, addr, offset, size in sections:
         if name == ".text" or kind != 1 or addr == 0:
             continue
         for pos in range(0, size - 3, 4):
             value, = struct.unpack_from("<I", elf, offset + pos)
             if value % 4 == 0 and in_gap(value):
                 targets.add(value)
-    for a, b in gaps:  # direct calls between gap routines
+    for a, b in gaps:
         for pc in range(a, b, 4):
             insn = word(pc)
-            if insn >> 26 == 3:  # jal
+            if insn >> 26 == 3:
                 target = ((pc + 4) & 0xF0000000) | ((insn & 0x03FFFFFF) << 2)
                 if in_gap(target):
                     targets.add(target)
 
     added = 0
     for a, b in gaps:
-        while a < b and word(a) == 0:  # leading alignment padding
+        while a < b and word(a) == 0:
             a += 4
-        while b > a and word(b - 4) == 0 and word(b - 8) == 0:  # trailing padding (keep a delay-slot nop)
+        while b > a and word(b - 4) == 0 and word(b - 8) == 0:
             b -= 4
         if a >= b:
             continue
@@ -119,7 +118,6 @@ def main() -> int:
             rows.append((f"FUN_{start:08x}", start, end))
             added += 1
 
-    # --- 2. nested label entries
     dropped = 0
     if args.trim_labels:
         functions = sorted((s, e) for n, s, e in rows if not n.startswith(LABEL_PREFIXES))

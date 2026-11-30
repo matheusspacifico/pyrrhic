@@ -1,13 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Scalar stand-ins for the SSE types and intrinsics that PS2Recomp's runtime headers and
-// the recompiler output use for the 128-bit EE registers and the VU0 float registers.
-// For hosts without a usable SIMD unit: the 3DS's ARM11 has VFPv2 only (DECISIONS.md #13).
-// Also builds on PC, where it is validated against the real SSE build.
-//
-// Only what PS2Recomp uses is implemented. Semantics follow the x86 instructions exactly
-// (lane order, saturation, out-of-range conversions), not what is convenient for ARM.
-// Everything is a plain value type with always-inline functions: no heap, no exceptions.
 #ifndef PYRRHIC_SIMD_SCALAR128_H
 #define PYRRHIC_SIMD_SCALAR128_H
 
@@ -44,17 +35,12 @@ struct alignas(16) __m128
     };
 };
 
-// Only ever a bit container here (the runtime uses it to merge 64-bit halves).
 struct alignas(16) __m128d
 {
     uint64_t u64[2];
 };
 
 #define _MM_SHUFFLE(z, y, x, w) (((z) << 6) | ((y) << 4) | ((x) << 2) | (w))
-
-// ---------------------------------------------------------------------------------------
-// Construction, casts, load/store
-// ---------------------------------------------------------------------------------------
 
 PYR_SIMD_INLINE __m128i _mm_setzero_si128()
 {
@@ -180,7 +166,6 @@ PYR_SIMD_INLINE __m128i _mm_castpd_si128(__m128d v)
     return r;
 }
 
-// Low half from b, high half from a.
 PYR_SIMD_INLINE __m128d _mm_move_sd(__m128d a, __m128d b)
 {
     a.u64[0] = b.u64[0];
@@ -209,10 +194,6 @@ PYR_SIMD_INLINE __m128 _mm_load_ps(const float *p) { return _mm_loadu_ps(p); }
 PYR_SIMD_INLINE void _mm_storeu_ps(float *p, __m128 v) { std::memcpy(p, &v, 16); }
 PYR_SIMD_INLINE void _mm_store_ps(float *p, __m128 v) { std::memcpy(p, &v, 16); }
 
-// ---------------------------------------------------------------------------------------
-// Bitwise
-// ---------------------------------------------------------------------------------------
-
 PYR_SIMD_INLINE __m128i _mm_and_si128(__m128i a, __m128i b)
 {
     a.u64[0] &= b.u64[0];
@@ -234,7 +215,6 @@ PYR_SIMD_INLINE __m128i _mm_xor_si128(__m128i a, __m128i b)
     return a;
 }
 
-// (~a) & b
 PYR_SIMD_INLINE __m128i _mm_andnot_si128(__m128i a, __m128i b)
 {
     a.u64[0] = ~a.u64[0] & b.u64[0];
@@ -248,10 +228,6 @@ PYR_SIMD_INLINE __m128 _mm_and_ps(__m128 a, __m128 b)
         a.u32[i] &= b.u32[i];
     return a;
 }
-
-// ---------------------------------------------------------------------------------------
-// Integer lanes
-// ---------------------------------------------------------------------------------------
 
 #define PYR_SIMD_LANE_OP(name, field, count, expr)                \
     PYR_SIMD_INLINE __m128i name(__m128i a, __m128i b)            \
@@ -286,7 +262,6 @@ PYR_SIMD_LANE_OP(_mm_cmpgt_epi32, i32, 4, x > y ? -1 : 0)
 
 #undef PYR_SIMD_LANE_OP
 
-// abs of the most negative value stays the most negative value, as on x86.
 PYR_SIMD_INLINE __m128i _mm_abs_epi8(__m128i a)
 {
     for (int i = 0; i < 16; ++i)
@@ -308,7 +283,6 @@ PYR_SIMD_INLINE __m128i _mm_abs_epi32(__m128i a)
     return a;
 }
 
-// Signed 16-bit products of adjacent lanes, summed in pairs into 32-bit lanes.
 PYR_SIMD_INLINE __m128i _mm_madd_epi16(__m128i a, __m128i b)
 {
     __m128i r;
@@ -321,8 +295,6 @@ PYR_SIMD_INLINE __m128i _mm_madd_epi16(__m128i a, __m128i b)
     return r;
 }
 
-// Shifts by an immediate. A logical count of the lane width or more gives 0; an arithmetic
-// one fills with the sign.
 PYR_SIMD_INLINE __m128i _mm_slli_epi16(__m128i a, int n)
 {
     for (int i = 0; i < 8; ++i)
@@ -374,7 +346,6 @@ PYR_SIMD_INLINE __m128i _mm_srli_epi64(__m128i a, int n)
     return a;
 }
 
-// Whole-register shift right by n bytes.
 PYR_SIMD_INLINE __m128i _mm_srli_si128(__m128i a, int n)
 {
     __m128i r = _mm_setzero_si128();
@@ -384,10 +355,6 @@ PYR_SIMD_INLINE __m128i _mm_srli_si128(__m128i a, int n)
 }
 
 PYR_SIMD_INLINE __m128i _mm_bsrli_si128(__m128i a, int n) { return _mm_srli_si128(a, n); }
-
-// ---------------------------------------------------------------------------------------
-// Lane rearrangement
-// ---------------------------------------------------------------------------------------
 
 PYR_SIMD_INLINE __m128i _mm_shuffle_epi32(__m128i a, int imm)
 {
@@ -415,7 +382,6 @@ PYR_SIMD_INLINE __m128i _mm_shufflehi_epi16(__m128i a, int imm)
     return r;
 }
 
-// A selector byte with its top bit set gives 0, otherwise its low four bits pick a byte.
 PYR_SIMD_INLINE __m128i _mm_shuffle_epi8(__m128i a, __m128i sel)
 {
     __m128i r;
@@ -447,7 +413,6 @@ PYR_SIMD_UNPACK(_mm_unpackhi_epi64, u64, 1, 1)
 
 #undef PYR_SIMD_UNPACK
 
-// Per byte: b where the mask byte's top bit is set, else a.
 PYR_SIMD_INLINE __m128i _mm_blendv_epi8(__m128i a, __m128i b, __m128i mask)
 {
     for (int i = 0; i < 16; ++i)
@@ -462,10 +427,6 @@ PYR_SIMD_INLINE int _mm_movemask_epi8(__m128i a)
         r |= (a.u8[i] >> 7) << i;
     return r;
 }
-
-// ---------------------------------------------------------------------------------------
-// Float lanes
-// ---------------------------------------------------------------------------------------
 
 PYR_SIMD_INLINE __m128 _mm_add_ps(__m128 a, __m128 b)
 {
@@ -495,8 +456,6 @@ PYR_SIMD_INLINE __m128 _mm_div_ps(__m128 a, __m128 b)
     return a;
 }
 
-// As on x86: the second operand is returned when the comparison is false, including when
-// either operand is a NaN.
 PYR_SIMD_INLINE __m128 _mm_max_ps(__m128 a, __m128 b)
 {
     for (int i = 0; i < 4; ++i)
@@ -511,7 +470,6 @@ PYR_SIMD_INLINE __m128 _mm_min_ps(__m128 a, __m128 b)
     return a;
 }
 
-// Truncating conversion; anything that does not fit (and NaN) gives 0x80000000, as on x86.
 PYR_SIMD_INLINE __m128i _mm_cvttps_epi32(__m128 a)
 {
     __m128i r;
@@ -523,7 +481,6 @@ PYR_SIMD_INLINE __m128i _mm_cvttps_epi32(__m128 a)
     return r;
 }
 
-// Lanes 0-1 from a, lanes 2-3 from b.
 PYR_SIMD_INLINE __m128 _mm_shuffle_ps(__m128 a, __m128 b, int imm)
 {
     __m128 r;
@@ -534,7 +491,6 @@ PYR_SIMD_INLINE __m128 _mm_shuffle_ps(__m128 a, __m128 b, int imm)
     return r;
 }
 
-// Per lane: b where the mask lane's sign bit is set, else a.
 PYR_SIMD_INLINE __m128 _mm_blendv_ps(__m128 a, __m128 b, __m128 mask)
 {
     for (int i = 0; i < 4; ++i)
@@ -542,4 +498,4 @@ PYR_SIMD_INLINE __m128 _mm_blendv_ps(__m128 a, __m128 b, __m128 mask)
     return a;
 }
 
-#endif // PYRRHIC_SIMD_SCALAR128_H
+#endif

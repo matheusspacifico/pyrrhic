@@ -1,23 +1,15 @@
 #!/usr/bin/env bash
-# Blocks game data, recompiler output and build artifacts from entering the repo.
-#
-#   scripts/check-no-game-data.sh           check staged files (used by the pre-commit hook)
-#   scripts/check-no-game-data.sh --all     check every tracked file (use before pushing)
-#
-# Exit 0 = clean, 1 = violations found. There is deliberately no bypass flag;
-# if a rule is wrong, fix the rule in this script in its own reviewed commit.
 
 set -uo pipefail
 
-MAX_BYTES=$((2 * 1024 * 1024))   # nothing we write by hand is bigger than this
-SYMBOL_LIMIT=3                   # distinct recompiler-style symbols tolerated per file
+MAX_BYTES=$((2 * 1024 * 1024))
+SYMBOL_LIMIT=3
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
 mode=staged
 [ "${1:-}" = "--all" ] && mode=all
 
-# Paths whose *content* may mention the patterns (they define/document them).
 content_exempt() {
     case "$1" in
     scripts/check-no-game-data.sh | .gitignore | LICENSE) return 0 ;;
@@ -44,12 +36,11 @@ while IFS= read -r -d '' entry; do
     meta=${entry%%$'\t'*}
     path=${entry#*$'\t'}
     filemode=${meta%% *}
-    [ "$filemode" = 160000 ] && continue # submodule pointer
+    [ "$filemode" = 160000 ] && continue
 
     lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
     base=${lower##*/}
 
-    # 1. Forbidden directories
     case "$lower" in
     game/* | generated/* | recomp_out/* | extracted/* | dumps/* | assets/*)
         report "$path" "inside a game-data / generated directory"
@@ -57,7 +48,6 @@ while IFS= read -r -d '' entry; do
         ;;
     esac
 
-    # 2. Forbidden file types and names
     case "$base" in
     *.iso | *.bin | *.cue | *.img | *.mdf | *.mds | *.nrg | *.chd | *.cso | *.zso)
         report "$path" "disc image"; continue ;;
@@ -76,7 +66,6 @@ while IFS= read -r -d '' entry; do
     *.rep/*) report "$path" "Ghidra project directory"; continue ;;
     esac
 
-    # 3. Content checks on the staged blob (not the working tree)
     blob=":$path"
     size=$(git cat-file -s "$blob" 2>/dev/null || echo 0)
     if [ "$size" -gt "$MAX_BYTES" ]; then
@@ -88,7 +77,6 @@ while IFS= read -r -d '' entry; do
     case "$magic" in
     7f454c46) report "$path" "ELF magic bytes"; continue ;;
     esac
-    # ISO9660 primary volume descriptor: "CD001" at offset 0x8001
     if [ "$size" -gt 32774 ] &&
         [ "$(git cat-file blob "$blob" | tail -c +32770 | head -c 5 | tr -d '\0')" = "CD001" ]; then
         report "$path" "ISO9660 signature"
@@ -97,15 +85,12 @@ while IFS= read -r -d '' entry; do
 
     content_exempt "$path" && continue
 
-    # Text-only checks
     if git cat-file blob "$blob" | LC_ALL=C grep -qI . 2>/dev/null; then
-        # Recompiler function headers: "// Address: 0x1000 - 0x1040"
         if git cat-file blob "$blob" |
             LC_ALL=C grep -Eq '^// Address: 0x[0-9a-fA-F]+ - 0x[0-9a-fA-F]+'; then
             report "$path" "PS2Recomp function header (// Address: 0x.. - 0x..)"
             continue
         fi
-        # Auto-named symbols: func_001a2b3c, sub_001A2B3C, FUN_001a2b3c, entry_1a2b3c
         count=$(git cat-file blob "$blob" |
             LC_ALL=C grep -Eo '\b(func|sub|FUN|entry|LAB)_[0-9a-fA-F]{5,8}\b' |
             sort -u | wc -l)

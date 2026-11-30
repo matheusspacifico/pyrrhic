@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Run the PC runner against the extracted disc files and summarise the boot log.
-#   scripts/run-pc.sh [seconds]      (default 60; 0 = no time limit)
-# Env: BUILD_DIR (default build/pc). Log: <BUILD_DIR>/boot.log (never commit: it is game-derived).
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 BUILD="${BUILD_DIR:-$ROOT/build/pc}"

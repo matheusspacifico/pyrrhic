@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Synthetic workloads: short MIPS-like loops written by hand in the form the recompiler
-// emits (one statement group per guest instruction, every register in the CPU context,
-// the same macros, a checkpoint on every backward branch). They need no game data and
-// give instructions-per-second figures per kind of instruction. The comments name the
-// instruction each group stands for.
 #include "bench.h"
 
 #include "hal/clock.h"
@@ -21,33 +15,31 @@ namespace pyrrhic::bench
 {
     namespace
     {
-        constexpr uint32_t kBufferA = 0x00400000u; // guest addresses of two scratch buffers
+        constexpr uint32_t kBufferA = 0x00400000u;
         constexpr uint32_t kBufferB = 0x00500000u;
         constexpr uint32_t kBufferWords = 4096u;
 
-        // Integer loop, 32-bit operations. 8 instructions per iteration, a0 iterations.
         void guestAlu32(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             (void)rdram;
         loop:
-            ctx->pc = 0x1000u; // addiu t0, t0, 1
+            ctx->pc = 0x1000u;
             SET_GPR_S32(ctx, 8, (int32_t)ADD32(GPR_U32(ctx, 8), 1));
-            ctx->pc = 0x1004u; // addu t1, t1, t0
+            ctx->pc = 0x1004u;
             SET_GPR_S32(ctx, 9, (int32_t)ADD32(GPR_U32(ctx, 9), GPR_U32(ctx, 8)));
-            ctx->pc = 0x1008u; // sll t2, t1, 3
+            ctx->pc = 0x1008u;
             SET_GPR_S32(ctx, 10, (int32_t)SLL32(GPR_U32(ctx, 9), 3));
-            ctx->pc = 0x100Cu; // xor t1, t1, t2
+            ctx->pc = 0x100Cu;
             SET_GPR_U64(ctx, 9, GPR_U64(ctx, 9) ^ GPR_U64(ctx, 10));
-            ctx->pc = 0x1010u; // sltu t3, t1, t0
+            ctx->pc = 0x1010u;
             SET_GPR_U64(ctx, 11, GPR_U64(ctx, 9) < GPR_U64(ctx, 8) ? 1u : 0u);
-            ctx->pc = 0x1014u; // addu t4, t4, t3
+            ctx->pc = 0x1014u;
             SET_GPR_S32(ctx, 12, (int32_t)ADD32(GPR_U32(ctx, 12), GPR_U32(ctx, 11)));
-            ctx->pc = 0x1018u; // bne t0, a0, loop
+            ctx->pc = 0x1018u;
             {
                 const bool taken = GPR_U64(ctx, 8) != GPR_U64(ctx, 4);
                 ctx->in_delay_slot = true;
                 ctx->branch_pc = 0x1018u;
-                // andi t2, t2, 0xff (delay slot)
                 SET_GPR_U64(ctx, 10, GPR_U64(ctx, 10) & 0xFFu);
                 ctx->in_delay_slot = false;
                 if (taken)
@@ -63,29 +55,27 @@ namespace pyrrhic::bench
             ctx->pc = 0x1020u;
         }
 
-        // Integer loop, 64-bit operations. 8 instructions per iteration.
         void guestAlu64(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             (void)rdram;
         loop:
-            ctx->pc = 0x2000u; // daddiu t0, t0, 1
+            ctx->pc = 0x2000u;
             SET_GPR_U64(ctx, 8, GPR_U64(ctx, 8) + 1u);
-            ctx->pc = 0x2004u; // daddu t1, t1, t0
+            ctx->pc = 0x2004u;
             SET_GPR_U64(ctx, 9, GPR_U64(ctx, 9) + GPR_U64(ctx, 8));
-            ctx->pc = 0x2008u; // dsll t2, t1, 7
+            ctx->pc = 0x2008u;
             SET_GPR_U64(ctx, 10, GPR_U64(ctx, 9) << 7);
-            ctx->pc = 0x200Cu; // dsrl t3, t1, 9
+            ctx->pc = 0x200Cu;
             SET_GPR_U64(ctx, 11, GPR_U64(ctx, 9) >> 9);
-            ctx->pc = 0x2010u; // or t2, t2, t3
+            ctx->pc = 0x2010u;
             SET_GPR_U64(ctx, 10, GPR_U64(ctx, 10) | GPR_U64(ctx, 11));
-            ctx->pc = 0x2014u; // dsubu t1, t2, t0
+            ctx->pc = 0x2014u;
             SET_GPR_U64(ctx, 9, GPR_U64(ctx, 10) - GPR_U64(ctx, 8));
-            ctx->pc = 0x2018u; // bne t0, a0, loop
+            ctx->pc = 0x2018u;
             {
                 const bool taken = GPR_U64(ctx, 8) != GPR_U64(ctx, 4);
                 ctx->in_delay_slot = true;
                 ctx->branch_pc = 0x2018u;
-                // and t3, t3, t1 (delay slot)
                 SET_GPR_U64(ctx, 11, GPR_U64(ctx, 11) & GPR_U64(ctx, 9));
                 ctx->in_delay_slot = false;
                 if (taken)
@@ -101,29 +91,26 @@ namespace pyrrhic::bench
             ctx->pc = 0x2020u;
         }
 
-        // Word copy with a running sum. 8 instructions per iteration; a1 = source,
-        // a2 = destination, a0 = end of source.
         void guestMemory(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
         loop:
-            ctx->pc = 0x3000u; // lw t0, 0(a1)
+            ctx->pc = 0x3000u;
             SET_GPR_S32(ctx, 8, (int32_t)READ32(ADD32(GPR_U32(ctx, 5), 0)));
-            ctx->pc = 0x3004u; // lw t1, 4(a1)
+            ctx->pc = 0x3004u;
             SET_GPR_S32(ctx, 9, (int32_t)READ32(ADD32(GPR_U32(ctx, 5), 4)));
-            ctx->pc = 0x3008u; // addu t2, t2, t0
+            ctx->pc = 0x3008u;
             SET_GPR_S32(ctx, 10, (int32_t)ADD32(GPR_U32(ctx, 10), GPR_U32(ctx, 8)));
-            ctx->pc = 0x300Cu; // sw t0, 0(a2)
+            ctx->pc = 0x300Cu;
             WRITE32(ADD32(GPR_U32(ctx, 6), 0), GPR_U32(ctx, 8));
-            ctx->pc = 0x3010u; // sw t1, 4(a2)
+            ctx->pc = 0x3010u;
             WRITE32(ADD32(GPR_U32(ctx, 6), 4), GPR_U32(ctx, 9));
-            ctx->pc = 0x3014u; // addiu a1, a1, 8
+            ctx->pc = 0x3014u;
             SET_GPR_S32(ctx, 5, (int32_t)ADD32(GPR_U32(ctx, 5), 8));
-            ctx->pc = 0x3018u; // bne a1, a0, loop
+            ctx->pc = 0x3018u;
             {
                 const bool taken = GPR_U64(ctx, 5) != GPR_U64(ctx, 4);
                 ctx->in_delay_slot = true;
                 ctx->branch_pc = 0x3018u;
-                // addiu a2, a2, 8 (delay slot)
                 SET_GPR_S32(ctx, 6, (int32_t)ADD32(GPR_U32(ctx, 6), 8));
                 ctx->in_delay_slot = false;
                 if (taken)
@@ -139,28 +126,26 @@ namespace pyrrhic::bench
             ctx->pc = 0x3020u;
         }
 
-        // Scalar float: multiply-accumulate over two arrays. 8 instructions per iteration.
         void guestFpu(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
         loop:
-            ctx->pc = 0x4000u; // lwc1 f0, 0(a1)
+            ctx->pc = 0x4000u;
             { uint32_t bits = READ32(ADD32(GPR_U32(ctx, 5), 0)); float f; std::memcpy(&f, &bits, sizeof(f)); ctx->f[0] = f; }
-            ctx->pc = 0x4004u; // lwc1 f1, 0(a2)
+            ctx->pc = 0x4004u;
             { uint32_t bits = READ32(ADD32(GPR_U32(ctx, 6), 0)); float f; std::memcpy(&f, &bits, sizeof(f)); ctx->f[1] = f; }
-            ctx->pc = 0x4008u; // mul.s f2, f0, f1
+            ctx->pc = 0x4008u;
             ctx->f[2] = FPU_MUL_S(ctx->f[0], ctx->f[1]);
-            ctx->pc = 0x400Cu; // add.s f3, f3, f2
+            ctx->pc = 0x400Cu;
             ctx->f[3] = FPU_ADD_S(ctx->f[3], ctx->f[2]);
-            ctx->pc = 0x4010u; // swc1 f2, 0(a2)
+            ctx->pc = 0x4010u;
             { float f = ctx->f[2]; uint32_t bits; std::memcpy(&bits, &f, sizeof(bits)); WRITE32(ADD32(GPR_U32(ctx, 6), 0), bits); }
-            ctx->pc = 0x4014u; // addiu a1, a1, 4
+            ctx->pc = 0x4014u;
             SET_GPR_S32(ctx, 5, (int32_t)ADD32(GPR_U32(ctx, 5), 4));
-            ctx->pc = 0x4018u; // bne a1, a0, loop
+            ctx->pc = 0x4018u;
             {
                 const bool taken = GPR_U64(ctx, 5) != GPR_U64(ctx, 4);
                 ctx->in_delay_slot = true;
                 ctx->branch_pc = 0x4018u;
-                // addiu a2, a2, 4 (delay slot)
                 SET_GPR_S32(ctx, 6, (int32_t)ADD32(GPR_U32(ctx, 6), 4));
                 ctx->in_delay_slot = false;
                 if (taken)
@@ -176,30 +161,26 @@ namespace pyrrhic::bench
             ctx->pc = 0x4020u;
         }
 
-        // VU0 macro mode: load two vectors, multiply-add all four lanes, store.
-        // 8 instructions per iteration. The vector statements are the recompiler's own
-        // shapes (operation, then a per-lane blend into the destination).
         void guestVu0(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
         loop:
-            ctx->pc = 0x5000u; // lqc2 vf1, 0(a1)
+            ctx->pc = 0x5000u;
             ctx->vu0_vf[1] = _mm_castsi128_ps(READ128(ADD32(GPR_U32(ctx, 5), 0)));
-            ctx->pc = 0x5004u; // lqc2 vf2, 0(a2)
+            ctx->pc = 0x5004u;
             ctx->vu0_vf[2] = _mm_castsi128_ps(READ128(ADD32(GPR_U32(ctx, 6), 0)));
-            ctx->pc = 0x5008u; // vmul.xyzw vf3, vf1, vf2
+            ctx->pc = 0x5008u;
             { __m128 res = PS2_VMUL(ctx->vu0_vf[1], ctx->vu0_vf[2]); __m128i mask = _mm_set_epi32(-1, -1, -1, -1); ctx->vu0_vf[3] = PS2_VBLEND(ctx->vu0_vf[3], res, _mm_castsi128_ps(mask)); }
-            ctx->pc = 0x500Cu; // vaddx.xyz vf4, vf3, vf1x
+            ctx->pc = 0x500Cu;
             { __m128 res = PS2_VADD(ctx->vu0_vf[3], _mm_shuffle_ps(ctx->vu0_vf[1], ctx->vu0_vf[1], _MM_SHUFFLE(0, 0, 0, 0))); __m128i mask = _mm_set_epi32(0, -1, -1, -1); ctx->vu0_vf[4] = _mm_blendv_ps(ctx->vu0_vf[4], res, _mm_castsi128_ps(mask)); }
-            ctx->pc = 0x5010u; // sqc2 vf4, 0(a2)
+            ctx->pc = 0x5010u;
             WRITE128(ADD32(GPR_U32(ctx, 6), 0), _mm_castps_si128(ctx->vu0_vf[4]));
-            ctx->pc = 0x5014u; // addiu a1, a1, 16
+            ctx->pc = 0x5014u;
             SET_GPR_S32(ctx, 5, (int32_t)ADD32(GPR_U32(ctx, 5), 16));
-            ctx->pc = 0x5018u; // bne a1, a0, loop
+            ctx->pc = 0x5018u;
             {
                 const bool taken = GPR_U64(ctx, 5) != GPR_U64(ctx, 4);
                 ctx->in_delay_slot = true;
                 ctx->branch_pc = 0x5018u;
-                // addiu a2, a2, 16 (delay slot)
                 SET_GPR_S32(ctx, 6, (int32_t)ADD32(GPR_U32(ctx, 6), 16));
                 ctx->in_delay_slot = false;
                 if (taken)
@@ -215,21 +196,16 @@ namespace pyrrhic::bench
             ctx->pc = 0x5020u;
         }
 
-        // Call and return: a leaf of 3 instructions and a caller loop of 5 that calls it
-        // through the runtime's dispatcher, as every recompiled call does.
         uint32_t g_leafAddress = 0;
 
         void guestLeaf(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             (void)rdram;
             (void)runtime;
-            // addu v0, a1, a1
             SET_GPR_S32(ctx, 2, (int32_t)ADD32(GPR_U32(ctx, 5), GPR_U32(ctx, 5)));
-            // jr ra
             {
                 const uint32_t target = GPR_U32(ctx, 31);
                 ctx->in_delay_slot = true;
-                // addiu v0, v0, 1 (delay slot)
                 SET_GPR_S32(ctx, 2, (int32_t)ADD32(GPR_U32(ctx, 2), 1));
                 ctx->in_delay_slot = false;
                 ctx->pc = target;
@@ -240,21 +216,19 @@ namespace pyrrhic::bench
         void guestCaller(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
         loop:
-            ctx->pc = 0x6000u; // jal leaf
+            ctx->pc = 0x6000u;
             SET_GPR_U32(ctx, 31, 0x6008u);
-            // addiu a1, a1, 1 (delay slot)
             SET_GPR_S32(ctx, 5, (int32_t)ADD32(GPR_U32(ctx, 5), 1));
             ctx->pc = g_leafAddress;
             if (!runtime->dispatchGuestBranch(rdram, ctx, g_leafAddress, 0x6000u, 0x6008u, PS2Runtime::GuestBranchKind::DirectCall, "JAL"))
             {
                 return;
             }
-            ctx->pc = 0x6008u; // addu t1, t1, v0
+            ctx->pc = 0x6008u;
             SET_GPR_S32(ctx, 9, (int32_t)ADD32(GPR_U32(ctx, 9), GPR_U32(ctx, 2)));
-            ctx->pc = 0x600Cu; // bne a1, a0, loop
+            ctx->pc = 0x600Cu;
             {
                 const bool taken = GPR_U64(ctx, 5) != GPR_U64(ctx, 4);
-                // nop (delay slot)
                 if (taken)
                 {
                     ctx->pc = 0x6000u;
@@ -268,8 +242,6 @@ namespace pyrrhic::bench
             ctx->pc = 0x6014u;
         }
 
-        // Host C++ exception through eight frames: what PS2Recomp's scheduler does to leave
-        // guest code when a thread blocks.
         struct Unwind
         {
         };
@@ -289,12 +261,11 @@ namespace pyrrhic::bench
             mini::GuestFunction function;
             uint32_t instructionsPerIteration;
             uint32_t iterations;
-            uint32_t stride; // bytes the source pointer advances per iteration (0: counter loop)
+            uint32_t stride;
         };
 
         void runWorkload(const Workload &workload, R5900Context &ctx)
         {
-            // Sized for about a second on the Old 3DS; repeated passes over a 16 KB buffer.
             const uint32_t passes = workload.stride != 0u ? workload.iterations / (kBufferWords * 4u / workload.stride) : 1u;
             const uint32_t perPass = workload.stride != 0u ? kBufferWords * 4u / workload.stride : workload.iterations;
             uint64_t executed = 0;
@@ -333,7 +304,6 @@ namespace pyrrhic::bench
         }
         mini::setVblankEnabled(false);
 
-        // Fill the two buffers with small floats that stay in range under repeated products.
         for (uint32_t i = 0; i < kBufferWords; ++i)
         {
             const float a = 0.5f + static_cast<float>(i % 7u) * 0.0625f;
@@ -342,7 +312,6 @@ namespace pyrrhic::bench
             std::memcpy(mini::ram() + kBufferB + i * 4u, &b, sizeof(b));
         }
 
-        // The call test needs its leaf in the function table: borrow the first free slot.
         g_leafAddress = 0;
         for (uint32_t address = g_ps2RecompiledFunctionTableBase; address < g_ps2RecompiledFunctionTableEnd; address += 4u)
         {

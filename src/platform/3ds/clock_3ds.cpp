@@ -12,7 +12,6 @@ namespace pyrrhic::hal
 
     uint64_t clockTicksPerSecond()
     {
-        // The system tick counts at the Old 3DS CPU clock on every model.
         return SYSCLOCK_ARM11;
     }
 }

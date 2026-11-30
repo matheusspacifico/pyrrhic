@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Import the boot ELF into a local Ghidra project, auto-analyse it and run PS2Recomp's
-# ExportPS2Functions.java to produce the recompiler TOML + function-map CSV.
-# Everything is written under generated/ (never committed).
-#
-#   GHIDRA_HOME=~/tools/ghidra scripts/ghidra-export.sh
-#
-# Requires the ghidra-emotionengine-reloaded extension (R5900 language) in
-# $GHIDRA_HOME/Ghidra/Extensions/.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 GHIDRA_HOME="${GHIDRA_HOME:-$HOME/tools/ghidra}"
@@ -32,7 +24,6 @@ mkdir -p "$PROJ_DIR" "$CFG_DIR" "$RECOMP_OUT"
 [ -s "$CFG_DIR/gow.toml" ] && [ -s "$CFG_DIR/gow_functions.csv" ] ||
     { echo "error: export produced no TOML/CSV; see generated/ghidra/headless.log" >&2; exit 1; }
 
-# The export script hard-codes output to <toml dir>/output; point it at generated/recomp.
 sed -i "s|^output = .*|output = \"$RECOMP_OUT\"|" "$CFG_DIR/gow.toml"
 
 echo "wrote: generated/config/gow.toml, generated/config/gow_functions.csv"

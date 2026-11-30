@@ -27,9 +27,6 @@ namespace pyrrhic::game
         static constexpr int kArchiveCount = 2;
         static constexpr int kMaxOpenFiles = 6;
 
-        // Reads the table of contents. Returns false when it is missing or malformed.
-        // When a name has copies in both archives, the copy in `preferredArchive` wins
-        // (the first copy of all when it is negative).
         bool mount(hal::FileSystem &fileSystem, int preferredArchive = -1);
         bool mounted() const
         {
@@ -40,19 +37,13 @@ namespace pyrrhic::game
             return m_entries.size();
         }
 
-        // Stream-style access, mirroring what the game's own file module offers: a small
-        // fixed set of handles, each with a size and a read position.
-        // open: handle (0 .. kMaxOpenFiles-1), or -1 when the name is unknown or no handle
-        // is free.
         int open(const char *name);
         void close(int handle);
         bool isOpen(int handle) const;
         uint32_t size(int handle) const;
         uint32_t position(int handle) const;
         void seek(int handle, uint32_t position);
-        // Reads at the current position and advances it; returns the bytes read.
         uint32_t read(int handle, void *destination, uint32_t length);
-        // Which archive the handle reads from (-1 for a loose disc file).
         int archiveOf(int handle) const;
 
     private:
@@ -68,7 +59,7 @@ namespace pyrrhic::game
             bool used = false;
             Entry entry;
             uint32_t position = 0;
-            std::unique_ptr<hal::File> loose; // set when the file is not in an archive
+            std::unique_ptr<hal::File> loose;
         };
 
         hal::File *archiveFile(int archive);

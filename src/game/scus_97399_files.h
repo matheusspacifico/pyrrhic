@@ -6,8 +6,6 @@ class PS2Runtime;
 
 namespace pyrrhic::game
 {
-    // Answers the commands SCUS-97399 addresses to its own IOP module (files and streams)
-    // on the EE side. Call once from the game's override.
     void installScus97399FileService(PS2Runtime &runtime);
 }
 

@@ -148,13 +148,12 @@ namespace pyrrhic::game
         struct Request
         {
             uint32_t command;
-            uint32_t args[5];   // short commands
-            uint32_t dataSize;  // data commands
+            uint32_t args[5];
+            uint32_t dataSize;
             uint32_t data;
             bool isData;
         };
 
-        // Every update of the status block bumps its counter, as the module does.
         void touchStatus(uint8_t *rdram)
         {
             const uint32_t block = g_state.statusBlock;
@@ -284,8 +283,6 @@ writeGuestU32(rdram, block + kStatusDiscState, kDiscAccepted);
                 {
                     const std::string root = PS2Runtime::getIoPaths().cdRoot.string();
                     s.fileSystem = hal::createDiscFileSystem(root.c_str());
-                    // PYRRHIC_PREFER_ARCHIVE=0|1: take repeated names from that archive
-                    // (diagnostic; used to exercise the second-layer archive).
                     const char *prefer = std::getenv("PYRRHIC_PREFER_ARCHIVE");
                     if (!s.archive.mount(*s.fileSystem, prefer != nullptr ? std::atoi(prefer) : -1))
                     {
@@ -463,7 +460,6 @@ writeGuestU32(rdram, block + kStatusDiscState, kDiscAccepted);
             State &s = g_state;
             if (getRegU32(ctx, 4) != kModuleTag)
             {
-                // Another module's command: the sound driver handles those. Tail call.
                 s.original[Kind](rdram, ctx, runtime);
                 return;
             }
@@ -520,10 +516,6 @@ writeGuestU32(rdram, block + kStatusDiscState, kDiscAccepted);
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        // Pump: run the completion routines queued by earlier submits, then the original.
-        // A guest routine can stop at a scheduler checkpoint and be resumed later by the
-        // runtime, in which case it has not returned yet when the host call comes back;
-        // then leave at once (the rest of the queue waits for the next pump).
         void pump(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             State &s = g_state;
@@ -548,9 +540,6 @@ writeGuestU32(rdram, block + kStatusDiscState, kDiscAccepted);
                 routine(rdram, ctx, runtime);
                 if (ctx->pc != returnAddress)
                 {
-                    // Not finished inside this host call (it continues in another
-                    // generated function, or stopped at a checkpoint). The runtime
-                    // carries on from ctx->pc and returns to our caller.
                     return;
                 }
             }

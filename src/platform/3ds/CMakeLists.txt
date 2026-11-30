@@ -1,11 +1,4 @@
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# 3DS build of the M2 logic benchmark (bench/): pyrrhic-bench.3dsx.
-# Configure through scripts/build-3ds.sh (devkitPro's 3DS toolchain file).
-#
-# With recompiler output present the whole recompiled game is linked in and a guest state
-# snapshot is embedded as romfs, so the .3dsx is game-derived and stays in build/. Without
-# it (-DPYRRHIC_WITH_GAME=OFF) only the synthetic workloads are built.
 cmake_minimum_required(VERSION 3.21)
 
 project(PyrrhicBench3DS LANGUAGES C CXX)
@@ -31,8 +24,6 @@ else()
     option(PYRRHIC_WITH_GAME "Link the recompiled game and build the frame replay" OFF)
 endif()
 
-# No SSE or NEON on ARM11: the runtime headers include "sse2neon.h" under this define, and
-# src/simd answers that name with the scalar implementation (docs/DECISIONS.md #13).
 add_compile_definitions(USE_SSE2NEON)
 set(PYRRHIC_RUNTIME_INCLUDES
     "${PYRRHIC_ROOT}/src/simd"
@@ -53,8 +44,6 @@ set(PYRRHIC_BENCH_SOURCES
 
 if(PYRRHIC_WITH_GAME)
     file(GLOB PYRRHIC_RECOMP_SOURCES CONFIGURE_DEPENDS "${PYRRHIC_RECOMP_DIR}/*.cpp")
-    # The recompiler writes the function table as one constructor with 160,000 assignments,
-    # which devkitARM cannot optimise in reasonable time. Build it as constant data instead.
     list(FILTER PYRRHIC_RECOMP_SOURCES EXCLUDE REGEX "/register_functions\\.cpp$")
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(PYRRHIC_STATIC_TABLE "${CMAKE_CURRENT_BINARY_DIR}/static_function_table.cpp")
@@ -65,10 +54,8 @@ if(PYRRHIC_WITH_GAME)
         DEPENDS "${PYRRHIC_RECOMP_DIR}/register_functions.cpp" "${PYRRHIC_ROOT}/scripts/make-static-table.py"
         VERBATIM)
 
-    # Own object library, as on PC: handwritten edits never recompile the generated code.
     add_library(pyrrhic_recomp OBJECT ${PYRRHIC_RECOMP_SOURCES} "${PYRRHIC_STATIC_TABLE}")
     target_include_directories(pyrrhic_recomp PRIVATE "${PYRRHIC_RECOMP_DIR}" ${PYRRHIC_RUNTIME_INCLUDES})
-    # Size first (docs/M2-NOTES.md): -Os and the lean memory-access macros.
     target_compile_options(pyrrhic_recomp PRIVATE -Os "SHELL:-include runtime/lean_memory.h")
     set_target_properties(pyrrhic_recomp PROPERTIES
         UNITY_BUILD ON
@@ -97,8 +84,6 @@ if(PYRRHIC_WITH_GAME)
         PYRRHIC_BENCH_CHECKSUM=${PYRRHIC_BENCH_CHECKSUM}ull)
 endif()
 
-# Original artwork only (assets-original/README.md). A .3dsx carries the icon; the banner
-# needs a .cia, which this project does not build yet.
 ctr_generate_smdh(pyrrhic-bench.smdh
     NAME "Pyrrhic bench"
     DESCRIPTION "Logic benchmark (M2)"
@@ -106,7 +91,6 @@ ctr_generate_smdh(pyrrhic-bench.smdh
     ICON "${PYRRHIC_ROOT}/assets-original/icon-48.png")
 
 if(PYRRHIC_WITH_GAME AND EXISTS "${PYRRHIC_SNAPSHOT}")
-    # romfs holds exactly one file: the snapshot, under a fixed name.
     set(PYRRHIC_ROMFS_DIR "${CMAKE_CURRENT_BINARY_DIR}/romfs")
     file(MAKE_DIRECTORY "${PYRRHIC_ROMFS_DIR}")
     configure_file("${PYRRHIC_SNAPSHOT}" "${PYRRHIC_ROMFS_DIR}/frame.pyrsnap" COPYONLY)

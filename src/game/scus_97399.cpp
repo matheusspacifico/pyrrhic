@@ -36,7 +36,6 @@
 
 namespace pyrrhic
 {
-    // Defined only in instruction-counting builds (src/runtime/insn_count.cpp).
     void countedFrameBoundary() __attribute__((weak));
 }
 
@@ -49,35 +48,27 @@ namespace
     };
 
     constexpr Binding kSdkBindings[] = {
-        // SIF command layer: sets up the EE<->IOP command channel and its handler table.
         {0x00296518u, "sceSifInitCmd"},
         {0x00296798u, "sceSifExitCmd"},
         {0x002967D0u, "sceSifAddCmdHandler"},
         {0x00296848u, "sceSifRemoveCmdHandler"},
         {0x002969D0u, "sceSifSendCmd"},
-        // SIF RPC layer: initialises RPC, binds a client to an IOP service, calls it and
-        // polls for completion. Everything the game asks of the IOP goes through these.
         {0x00296C48u, "sceSifInitRpc"},
         {0x00297290u, "sceSifBindRpc"},
         {0x00297470u, "sceSifCallRpc"},
         {0x00297670u, "sceSifCheckStatRpc"},
-        // IOP heap and module loading.
         {0x00298770u, "sceSifInitIopHeap"},
         {0x002987F8u, "sceSifAllocIopHeap"},
         {0x00298AA0u, "sceSifLoadFileReset"},
         {0x00298AD8u, "_sceSifLoadModuleBuffer"},
         {0x00298D08u, "_sceSifLoadModule"},
-        // IOP reset / reboot handshake.
         {0x00298F78u, "sceSifResetIop"},
         {0x002990D0u, "sceSifSyncIop"},
         {0x00299120u, "sceSifRebootIop"},
-        // Disc drive control. The SDK versions issue drive commands over SIF RPC to an IOP
-        // service that the runtime does not provide.
         {0x0027A5A8u, "sceCdSync"},
         {0x0027A648u, "sceCdSyncS"},
         {0x0027A810u, "sceCdInit"},
         {0x0027ABD0u, "sceCdMmode"},
-        // File I/O (the SDK's fileio RPC client): served from the host directory instead.
         {0x00297DC0u, "sceFsInit"},
         {0x00298058u, "sceFsReset"},
         {0x00298090u, "sceOpen"},
@@ -109,9 +100,6 @@ namespace
         setReturnS32(ctx, 1);
     }
 
-    // Boot diagnostics, only installed when PYRRHIC_TRACE_RPC is set: print the first SIF RPC
-    // binds and calls (service id, function number, payload sizes) before handing them to
-    // the runtime. This is how the list of IOP services in docs/M1-NOTES.md was obtained.
     constexpr uint32_t kSifBindRpcAddress = 0x00297290u;
     constexpr uint32_t kSifCallRpcAddress = 0x00297470u;
     PS2Runtime::RecompiledFunction g_runtimeSifBindRpc = nullptr;
@@ -172,7 +160,6 @@ namespace
             const std::string line(reinterpret_cast<const char *>(text), length);
             if (line == g_lastTtyLine)
             {
-                // Report progress at 1, 10, 100, ... repeats.
                 ++g_ttyRepeats;
                 uint64_t power = 1u;
                 while (power * 10u <= g_ttyRepeats)
@@ -209,8 +196,6 @@ namespace
 
     void selectFileDeviceWithDiscArgs(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
-        // Borrow 64 bytes of guest stack for argv[0]'s pointer and text; the callee's own
-        // frames grow below the lowered stack pointer and cannot overwrite them.
         constexpr uint32_t kScratch = 64u;
         const uint32_t savedSp = getRegU32(ctx, 29);
         const uint32_t scratch = savedSp - kScratch;
@@ -253,9 +238,6 @@ namespace
     uint64_t g_drawWaitRaised[kDrawWaitCount] = {};
     bool g_traceFrames = false;
 
-    // PYRRHIC_PROFILE=1: a host thread samples the main guest thread's program counter
-    // every millisecond and prints the busiest 256-byte code blocks every 20 seconds.
-    // Diagnostic only; the read of the counter is deliberately unsynchronised.
     std::atomic<const R5900Context *> g_profiledContext{nullptr};
 
     void profileLoop()
@@ -297,11 +279,6 @@ namespace
         }
     }
 
-    // Benchmark support (docs/M2-NOTES.md): PYRRHIC_SNAPSHOT_FRAME=N writes the guest state
-    // at the start of the N-th end-of-frame routine to PYRRHIC_SNAPSHOT_PATH (default
-    // frame.pyrsnap in the working directory). The interrupt handlers the game registered
-    // are part of it, so the two kernel "add interrupt handler" wrappers are watched:
-    // (cause, handler, next, argument); the second variant is the one that passes an argument.
     constexpr uint32_t kAddIntcHandlerAddresses[2] = {0x00293900u, 0x00293910u};
     PS2Runtime::RecompiledFunction g_originalAddIntcHandler[2] = {};
     pyrrhic::SnapshotIrqHandler g_irqHandlers[pyrrhic::kSnapshotMaxIrqHandlers] = {};
@@ -373,7 +350,6 @@ namespace
         }
         if (Index == 1 && g_traceFrames)
         {
-            // End-of-frame routine: report pacing every 60 frames.
             static auto last = std::chrono::steady_clock::now();
             static uint32_t frames = 0;
             if (++frames % 60u == 0u)

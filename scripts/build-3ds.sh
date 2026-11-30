@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Build the 3DS logic benchmark (src/platform/3ds) into build/3ds/pyrrhic-bench.3dsx.
-#   scripts/build-3ds.sh [extra cmake -D options]
-# Env: BUILD_DIR (default build/3ds), JOBS (default nproc).
-# With generated/recomp-trim present the whole recompiled game is linked in (first build
-# about 6 minutes); add -DPYRRHIC_WITH_GAME=OFF for the synthetic workloads only.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 BUILD="${BUILD_DIR:-$ROOT/build/3ds}"

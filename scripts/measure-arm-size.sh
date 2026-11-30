@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Compile the recompiler output for the 3DS CPU (ARM11, devkitARM) and report section sizes.
-# Objects only, no link: the result is what the generated code contributes before
-# --gc-sections (which cannot drop functions that the function table references).
-#
-#   scripts/measure-arm-size.sh <variant> [compiler flags...]
-#       e.g. scripts/measure-arm-size.sh os -Os
-#            scripts/measure-arm-size.sh os-logs -Os -DAGRESSIVE_LOGS=1 -DPS2_FUNCTION_LOG_TRACKER=1
-#
-# Env: RECOMP_DIR (default generated/recomp-trim), BATCH (files per translation unit, 32),
-#      SAMPLE (compile every Nth file only and report the scaled total too, default 1 = all),
-#      JOBS (default nproc), TABLE=1 (also compile register_functions.cpp; slow).
-# Output goes to build/arm-size/<variant>/ (game-derived, never committed).
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 VARIANT="${1:?usage: measure-arm-size.sh <variant> [compiler flags...]}"
@@ -27,15 +15,12 @@ RT="$ROOT/tools/PS2Recomp/ps2xRuntime"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-# Old 3DS CPU flags as devkitPro's 3DS makefiles use them. USE_SSE2NEON makes the runtime
-# headers include "sse2neon.h", which src/simd answers with the scalar implementation.
 FLAGS=(-std=gnu++20 -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
     -D__3DS__ -DUSE_SSE2NEON -DNDEBUG -ffunction-sections -fdata-sections
     "-I$ROOT/src/simd" "-I$RT/include" "-I$RT/src/lib/Kernel"
     "-I$ROOT/tools/PS2Recomp/ps2xIOP/include" "-I$RECOMP" "$@")
 printf '%s\n' "${FLAGS[@]}" > "$OUT/flags.txt"
 
-# Unity translation units of $BATCH files, as the PC build does.
 find "$RECOMP" -maxdepth 1 -name '*.cpp' ! -name register_functions.cpp | sort |
     awk -v n="$SAMPLE" 'NR % n == 0' > "$OUT/files.txt"
 TOTAL=$(find "$RECOMP" -maxdepth 1 -name '*.cpp' ! -name register_functions.cpp | wc -l)

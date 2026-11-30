@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Send a .3dsx to a 3DS waiting in the Homebrew Launcher netloader (press Y).
-#
-#   scripts/deploy-3dslink.sh [-s] [file.3dsx] [3ds-ip]
-#
-# -s keeps 3dslink running as a server afterwards and prints what the program writes to
-# stdout (the benchmark connects back only when L is held while it starts).
-#
-# Defaults: newest .3dsx under build/, IP from $N3DS_IP or auto-discovery.
-# WSL2 note: UDP auto-discovery usually does not cross the WSL NAT, so pass the IP
-# (or use mirrored networking mode in .wslconfig).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# One-time setup after cloning. Safe to re-run.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Check the scalar 128-bit implementation (src/simd/scalar128.h) against the host's real SSE
-# intrinsics: same inputs through both, per-intrinsic checksums must match.
-# Host only (x86-64 with SSE4.1). Output in build/test-simd/.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 OUT="$ROOT/build/test-simd"

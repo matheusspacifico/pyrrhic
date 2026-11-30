@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Out-of-line half of lean_memory.h: everything that is not a plain in-range RAM access.
-// Each routine is the body of the PS2Recomp macro it replaces (hardware registers and other
-// special addresses through the runtime; mirrors and wrapping accesses through the masked
-// byte-wise helpers).
 #include "ps2_runtime_macros.h"
 
 #include "runtime/lean_memory.h"

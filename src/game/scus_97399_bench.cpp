@@ -13,7 +13,6 @@
 
 namespace pyrrhic
 {
-    // Present only in instruction-counting builds (src/runtime/insn_count.cpp).
     extern uint64_t g_insnCounts[] __attribute__((weak));
 }
 
@@ -187,7 +186,7 @@ namespace pyrrhic::game
                 routine(rdram, ctx, runtime);
                 if (ctx->pc != returnAddress)
                 {
-                    return; // it yielded or continues elsewhere; the run loop carries on
+                    return;
                 }
             }
             // The original pump also flushes the client's queue of ordinary sound commands
@@ -292,7 +291,6 @@ namespace pyrrhic::game
 
         uint64_t checksum(const uint8_t *data, size_t size, uint64_t hash)
         {
-            // 64-bit FNV-1a over 8-byte words (the sizes used here are multiples of 8).
             for (size_t i = 0; i + 8 <= size; i += 8)
             {
                 uint64_t word;
@@ -318,7 +316,6 @@ namespace pyrrhic::game
         return true;
     }
 
-    // One instantiation per table entry, so each routine knows which counter is its own.
     template <uint32_t Index>
     struct InstallHostRoutines
     {
@@ -366,7 +363,6 @@ namespace pyrrhic::game
         s.framesWanted = frames;
         s.framesSeen = 0;
         s.waiting = false;
-        // A frame that needs more run-loop steps than this is not making progress.
         constexpr uint32_t kMaxStepsPerFrame = 20000000u;
         constexpr uint32_t kMaxFieldsPerFrame = 120u;
         uint32_t fieldsAtFrameStart = 0;
@@ -376,8 +372,6 @@ namespace pyrrhic::game
         const uint64_t start = hal::clockTicks();
         while (!mini::stopRequested())
         {
-            // One function (or resumed part of one) at a time, so that leaving the wait
-            // routine is seen as soon as it happens.
             mini::step(&s.context);
             if (++stepsThisFrame > kMaxStepsPerFrame || s.result.fieldsElapsed - fieldsAtFrameStart > kMaxFieldsPerFrame ||
                 lastFrame != s.framesSeen)

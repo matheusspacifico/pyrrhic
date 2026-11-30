@@ -20,9 +20,6 @@ namespace pyrrhic
 
     namespace
     {
-        // PYRRHIC_COUNT_LOG=N: every N frames print the instructions per frame of the last N
-        // frames, in total and without the address ranges listed in PYRRHIC_COUNT_EXCLUDE
-        // ("0xSTART-0xEND,..." of guest code, e.g. the game's wait loops).
         struct Range
         {
             uint32_t firstSlot;

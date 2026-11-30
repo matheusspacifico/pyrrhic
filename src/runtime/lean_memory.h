@@ -1,13 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Smaller guest memory access for the recompiler output. Force-include this header
-// (-include runtime/lean_memory.h) when compiling generated code.
-//
-// PS2Recomp's READ*/WRITE* macros expand, at every access, to the special-address test,
-// the call into the runtime for hardware registers, the masked RAM access and a byte loop
-// for accesses that wrap at the end of RAM. Here only one compare and the plain RAM access
-// stay inline; every other case goes to an out-of-line routine (lean_memory.cpp) that does
-// exactly what the original macro did. Behaviour is unchanged.
 #ifndef PYRRHIC_RUNTIME_LEAN_MEMORY_H
 #define PYRRHIC_RUNTIME_LEAN_MEMORY_H
 
@@ -24,8 +15,6 @@ void pyrSlowWrite32(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint
 void pyrSlowWrite64(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t addr, uint64_t value);
 void pyrSlowWrite128(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t addr, const __m128i *value);
 
-// True for an access of `bytes` bytes that lies wholly inside guest RAM at its plain
-// (kuseg) address. No such address is "special", and masking leaves it unchanged.
 static inline bool pyrPlainRam(uint32_t addr, uint32_t bytes)
 {
     return __builtin_expect(addr <= PS2_RAM_SIZE - bytes, 1);
@@ -95,4 +84,4 @@ static inline void pyrWrite128(uint8_t *rdram, R5900Context *ctx, PS2Runtime *ru
 #define WRITE64(addr, val) pyrWrite64(rdram, ctx, runtime, (uint32_t)(addr), (uint64_t)(val))
 #define WRITE128(addr, val) pyrWrite128(rdram, ctx, runtime, (uint32_t)(addr), (val))
 
-#endif // PYRRHIC_RUNTIME_LEAN_MEMORY_H
+#endif

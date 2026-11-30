@@ -44,7 +44,6 @@ namespace pyrrhic::bench
             return;
         }
 
-        // Lines are kept under 40 columns: the 3DS bottom screen shows this section.
         const uint64_t logicTicks = result.totalTicks - result.waitTicks;
         const double logicMs = milliseconds(logicTicks);
         reportf(" frames %u, guest fields %u\n", static_cast<unsigned>(result.framesRun), static_cast<unsigned>(result.fieldsElapsed));

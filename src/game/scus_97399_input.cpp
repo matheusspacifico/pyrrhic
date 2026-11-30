@@ -50,7 +50,6 @@ namespace pyrrhic::game
             {0x0027BF90u, "sceVibGetProfile"},
             {0x0027C010u, "sceVibSetActParam"},
         };
-        // Used once, at the switch, to open the runtime's socket; never installed.
         constexpr Binding kCreateSocket = {0x0027B890u, "scePad2CreateSocket"};
 
         PS2Runtime::RecompiledFunction g_original[kPadRoutineCount] = {};
@@ -60,7 +59,6 @@ namespace pyrrhic::game
         int32_t g_hostSocket = -1;
         bool g_switched = false;
 
-        // Digital buttons as the controller reports them (a cleared bit is a pressed button).
         struct ButtonName
         {
             const char *name;
@@ -78,7 +76,7 @@ namespace pyrrhic::game
             uint32_t firstFrame;
             uint32_t lastFrame;
             uint16_t mask;
-            int stickX; // left stick, -127..127, 0 = centred
+            int stickX;
             int stickY;
         };
 
@@ -88,9 +86,6 @@ namespace pyrrhic::game
         uint32_t g_shotFrom = 0;
         uint64_t g_padReads = 0;
 
-        // PYRRHIC_PAD_SCRIPT: comma-separated "frame:buttons[/frames]" items, e.g.
-        // "300:start,420:cross/10,600:lx+100/120". Buttons are joined with '+'; "lx+N",
-        // "lx-N", "ly+N", "ly-N" push the left stick. The default hold is 8 frames.
         void parseScript(const char *text)
         {
             std::string item;
@@ -121,7 +116,6 @@ namespace pyrrhic::game
                 while (start <= what.size())
                 {
                     size_t plus = what.find('+', start);
-                    // "lx+100": the '+' after an axis name belongs to the number.
                     if (plus != std::string::npos && plus >= start + 2 && (what.compare(plus - 2, 2, "lx") == 0 || what.compare(plus - 2, 2, "ly") == 0) && plus - 2 == start)
                     {
                         plus = what.find('+', plus + 1);
@@ -168,10 +162,6 @@ namespace pyrrhic::game
             flush();
         }
 
-        // The runtime's read first (host keyboard/gamepad), then the script on top. The
-        // block is: two bytes of buttons, right stick x/y, left stick x/y, pressures.
-        // Opens the runtime's controller socket (port 0, slot 0). The parameter block
-        // (option, port, slot, number) is built just below the guest stack pointer.
         void openHostSocket(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             g_switched = true;
@@ -196,8 +186,6 @@ namespace pyrrhic::game
             std::cerr << "[pyrrhic:input] controller available from frame " << g_frame << ", socket " << g_hostSocket << std::endl;
         }
 
-        // Before the switch: the game's own routine, untouched. After: the runtime's, on
-        // the socket opened above instead of the handle the game holds.
         bool useHost(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             if (g_frame < g_padFromFrame)
@@ -263,17 +251,11 @@ namespace pyrrhic::game
             }
         }
 
-        // PYRRHIC_DRAW_EVERY=N: the game's copy of the SDK routine that starts a DMA transfer
-        // (channel, tag address, ...) is skipped except around every N-th frame, so display
-        // lists are not processed at all (0 = never draw). On PC nearly all host time goes
-        // into that processing; guest logic does not depend on its result, only on the GS
-        // "finished" event, which is flagged here instead. Frames saved with
-        // PYRRHIC_SHOT_EVERY then miss whatever was uploaded during skipped frames.
         constexpr uint32_t kDmaSendAddress = 0x0027A210u;
         constexpr uint64_t kGsCsrFinish = 0x2u;
         PS2Runtime::RecompiledFunction g_originalDmaSend = nullptr;
         uint32_t g_drawEvery = 0;
-        uint32_t g_drawFrom = 0xFFFFFFFFu; // PYRRHIC_DRAW_FROM=N: draw every frame from N on
+        uint32_t g_drawFrom = 0xFFFFFFFFu;
         uint64_t g_skippedSends = 0;
 
         void maybeDmaSend(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -289,7 +271,6 @@ namespace pyrrhic::game
             ctx->pc = getRegU32(ctx, 31);
         }
 
-        // The frame the runtime last latched for its window, as a binary PPM.
         void saveFrame(PS2Runtime *runtime)
         {
             std::vector<uint8_t> pixels;
@@ -316,7 +297,6 @@ namespace pyrrhic::game
 
     void installScus97399Input(PS2Runtime &runtime)
     {
-        // PYRRHIC_PAD=0 leaves the game's own controller code in place (no controller).
         const char *pad = std::getenv("PYRRHIC_PAD");
         if (pad == nullptr || pad[0] != '0')
         {
@@ -324,13 +304,11 @@ namespace pyrrhic::game
             {
                 parseScript(script);
             }
-            // PYRRHIC_PAD_FROM=N: first frame at which the controller exists (default 90).
             if (const char *from = std::getenv("PYRRHIC_PAD_FROM"))
             {
                 g_padFromFrame = static_cast<uint32_t>(std::strtoul(from, nullptr, 10));
             }
 
-            // Fetch the runtime's routine for an address without leaving it installed.
             auto hostRoutineFor = [&runtime](const Binding &binding) -> PS2Runtime::RecompiledFunction
             {
                 const PS2Runtime::RecompiledFunction original = runtime.lookupFunction(binding.address);
@@ -375,8 +353,6 @@ namespace pyrrhic::game
                 runtime.replaceFunction(kDmaSendAddress, maybeDmaSend);
             }
         }
-        // PYRRHIC_SHOT_EVERY=N saves the presented frame every N frames as shot-<frame>.ppm
-        // in the working directory (game-derived: stays in build/), from PYRRHIC_SHOT_FROM on.
         if (const char *every = std::getenv("PYRRHIC_SHOT_EVERY"))
         {
             g_shotEvery = static_cast<uint32_t>(std::strtoul(every, nullptr, 10));

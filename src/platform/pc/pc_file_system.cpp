@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// PC implementation of the disc file system: plain files in a host directory.
 #include "hal/file_system.h"
 
 #include <cstdio>

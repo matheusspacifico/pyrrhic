@@ -83,7 +83,6 @@ namespace pyrrhic
             return fail(nullptr, error, "cannot open the snapshot file");
         }
 
-        // One large buffer: reading 4 KB at a time took 46 s for 12 MB from the 3DS SD card.
         static char buffer[512 * 1024];
         std::setvbuf(file, buffer, _IOFBF, sizeof(buffer));
 

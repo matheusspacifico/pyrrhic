@@ -63,7 +63,6 @@ namespace pyrrhic::game
             {
                 return false;
             }
-            // emplace keeps the first record of a repeated name.
             const auto inserted = m_entries.emplace(normalise(reinterpret_cast<const char *>(record), kNameSize), entry);
             if (!inserted.second && entry.archive == preferredArchive && inserted.first->second.archive != preferredArchive)
             {
@@ -122,7 +121,6 @@ namespace pyrrhic::game
         }
         else
         {
-            // Not in the table: a file that sits directly on the disc.
             file.loose = m_fileSystem->open(key.c_str());
             if (file.loose == nullptr || file.loose->size() > 0xFFFFFFFFull)
             {

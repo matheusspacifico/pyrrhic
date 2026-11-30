@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// Prints one checksum per intrinsic over a fixed pseudo-random input sequence. Built twice
-// by scripts/test-simd.sh: once against the host's real SSE4.1 intrinsics and once (with
-// -DPYRRHIC_TEST_SCALAR) against src/simd/scalar128.h; the two outputs must be identical.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -25,7 +21,6 @@ namespace
         return rngState;
     }
 
-    // Values that sit on the edges of the lane types and of the float format.
     const uint32_t kEdges[] = {
         0u, 1u, 0x7Fu, 0x80u, 0xFFu, 0x7FFFu, 0x8000u, 0xFFFFu, 0x7FFFFFFFu, 0x80000000u,
         0xFFFFFFFFu, 0x3F800000u, 0xBF800000u, 0x7F800000u, 0xFF800000u, 0x7FC00000u,
@@ -38,7 +33,6 @@ namespace
         for (int i = 0; i < 4; ++i)
         {
             const uint64_t r = nextRandom();
-            // Every third round takes its lanes from the edge table.
             w[i] = (round % 3 == 0) ? kEdges[r % (sizeof(kEdges) / sizeof(kEdges[0]))]
                                     : static_cast<uint32_t>(r >> 16);
         }
@@ -63,8 +57,6 @@ namespace
             addBytes(raw, sizeof(raw));
         }
 
-        // Float results: every NaN counts as the same value, because which operand's NaN
-        // survives an addition depends on operand order, which the compiler may swap.
         void addFloats(__m128 v)
         {
             uint32_t w[4];
@@ -160,7 +152,6 @@ int main()
     TEST_II("setr_epi8", add(_mm_setr_epi8(static_cast<char>(_mm_cvtsi128_si32(a)), 1, 2, 3, 4, 5, 6, 7, 8, 9,
                                            10, 11, 12, 13, 14, static_cast<char>(_mm_cvtsi128_si32(b)))))
 
-    // Shift counts and shuffle selectors are immediates on x86, so they are spelled out.
 #define TEST_IMM(name, intrinsic, imm) TEST_II(name " " #imm, add(intrinsic(a, imm)))
 #define TEST_SHIFTS(name, intrinsic, top) \
     TEST_IMM(name, intrinsic, 0)          \

@@ -1,10 +1,4 @@
 # SPDX-License-Identifier: GPL-3.0-only
-#
-# PC runner: the recompiler output in generated/recomp/ + PS2Recomp's stock ps2_runtime.
-# The submodule is consumed with add_subdirectory and never modified; its own
-# ps2EntryRunner target (which expects generated code copied into the submodule) is not built.
-#
-# Configure through scripts/build-pc.sh.
 cmake_minimum_required(VERSION 3.21)
 
 project(PyrrhicPC LANGUAGES C CXX)
@@ -28,18 +22,14 @@ if(NOT EXISTS "${PYRRHIC_RECOMP_DIR}/register_functions.cpp")
         "scripts/ghidra-export.sh and ps2_recomp first (see CLAUDE.md).")
 endif()
 
-# Upstream defaults we do not want here; all can be overridden with -D.
 set(PS2X_ENABLE_SCCACHE OFF CACHE BOOL "")
-set(PS2X_ENABLE_LTO OFF CACHE BOOL "")       # LTO over the generated code needs many GB
-set(PS2X_ENABLE_DEBUG_UI OFF CACHE BOOL "")  # avoids fetching imgui/rlImGui
+set(PS2X_ENABLE_LTO OFF CACHE BOOL "")
+set(PS2X_ENABLE_DEBUG_UI OFF CACHE BOOL "")
 
 if(PYRRHIC_SCALAR128)
-    # The runtime headers include "sse2neon.h" under this define; src/simd answers that name
-    # with the scalar implementation. Must cover the runtime too: it changes R5900Context.
     add_compile_definitions(USE_SSE2NEON)
     include_directories(BEFORE "${PYRRHIC_ROOT}/src/simd")
 else()
-    # SSE4.1 is what upstream's top-level build assumes for the 128-bit register macros.
     add_compile_options(-msse4.1)
 endif()
 
@@ -50,12 +40,9 @@ file(GLOB PYRRHIC_RECOMP_SOURCES CONFIGURE_DEPENDS "${PYRRHIC_RECOMP_DIR}/*.cpp"
 file(GLOB PYRRHIC_GAME_SOURCES CONFIGURE_DEPENDS
     "${PYRRHIC_ROOT}/src/game/*.cpp"
     "${PYRRHIC_ROOT}/src/platform/pc/*.cpp")
-# The frame replay belongs to the benchmark target (minimal runtime), not to the runner.
 list(FILTER PYRRHIC_GAME_SOURCES EXCLUDE REGEX "_bench\\.cpp$")
 list(APPEND PYRRHIC_GAME_SOURCES "${PYRRHIC_ROOT}/src/runtime/snapshot.cpp")
 
-# The generated code is its own object library so that editing handwritten sources never
-# reshuffles its unity batches (which would recompile all of it).
 if(PYRRHIC_LEAN_MEMORY)
     list(APPEND PYRRHIC_GAME_SOURCES "${PYRRHIC_ROOT}/src/runtime/lean_memory.cpp")
 endif()
@@ -67,7 +54,6 @@ endif()
 add_library(pyrrhic_recomp OBJECT ${PYRRHIC_RECOMP_SOURCES})
 target_include_directories(pyrrhic_recomp PRIVATE "${PYRRHIC_RECOMP_DIR}" "${PYRRHIC_ROOT}/src")
 if(PYRRHIC_LEAN_MEMORY)
-    # Force-included so that its macros replace the runtime's in every generated file.
     target_compile_options(pyrrhic_recomp PRIVATE "SHELL:-include runtime/lean_memory.h")
 endif()
 if(PYRRHIC_COUNT_INSNS)
@@ -102,16 +88,12 @@ if(PYRRHIC_PCH)
     )
 endif()
 
-# The function-table initialiser is one huge constructor that runs once: optimising it only
-# costs compile time and memory.
 set_source_files_properties("${PYRRHIC_RECOMP_DIR}/register_functions.cpp" PROPERTIES
     SKIP_UNITY_BUILD_INCLUSION ON
     SKIP_PRECOMPILE_HEADERS ON
     COMPILE_OPTIONS "-O0"
 )
 
-# M2 benchmark, PC reference build: the same recompiled objects on the minimal runtime
-# (src/runtime/mini_runtime.cpp) instead of PS2Recomp's runtime library.
 add_executable(pyrrhic_bench_pc EXCLUDE_FROM_ALL
     "${PYRRHIC_ROOT}/src/platform/pc/bench/bench_main.cpp"
     "${PYRRHIC_ROOT}/src/platform/pc/pc_clock.cpp"

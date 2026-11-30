@@ -1,11 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// 3DS build of the M2 logic benchmark. Runs once and reports on both screens (memory and
-// synthetic loops on top, frame replay below) and to sdmc:/pyrrhic-bench.txt; START exits.
-// Hold L while it starts to also send the report to a PC running "3dslink -s" (not the
-// default: without a listener the connection attempt can block for a long time).
-// The snapshot to replay is read from romfs (embedded at build time when present) or from
-// sdmc:/3ds/pyrrhic/frame.pyrsnap.
 #include "bench.h"
 #include "runtime/report.h"
 
@@ -15,10 +8,7 @@
 #include <cstdlib>
 #include <malloc.h>
 
-// Give the application heap everything except a small linear heap: the benchmark draws
-// nothing, and guest RAM alone is 32 MB.
 u32 __ctru_linear_heap_size = 2u * 1024u * 1024u;
-// Recompiled code nests one host frame per guest call; the default 32 KB is not enough.
 u32 __stacksize__ = 1024u * 1024u;
 
 extern "C" char __start__[];
@@ -38,7 +28,6 @@ namespace
                 osGetMemRegionFree(MEMREGION_APPLICATION) / 1048576.0, osGetMemRegionSize(MEMREGION_APPLICATION) / 1048576.0);
     }
 
-    // Largest single block the heap can still hand out, found by bisection.
     uint32_t largestFreeBlock()
     {
         uint32_t low = 0u;

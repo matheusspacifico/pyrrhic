@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Extract the boot ELF and SYSTEM.CNF from the user's own disc image into generated/disc/.
-# Nothing here is ever committed (generated/ is gitignored and guarded).
-#   scripts/extract-elf.sh [--all] [path/to/image.iso]
-# --all also extracts every other file on the disc (IRX modules, data archives; ~4.3 GB),
-# which the PC runner needs next to the ELF to boot.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 OUT="$ROOT/generated/disc"
@@ -18,9 +13,7 @@ command -v 7z >/dev/null || { echo "error: 7z not found (sudo apt install p7zip-
 
 mkdir -p "$OUT"
 if [ "$ALL" = 1 ]; then
-    7z x -y -o"$OUT" "$IMAGE" >/dev/null || true   # 7z warns (exit 1) about data after the end of the ISO volume
-    # Dual-layer images carry a second ISO 9660 volume after the first one, which 7z does not
-    # see. Its sector numbers are relative to where that volume starts (first volume size - 16).
+    7z x -y -o"$OUT" "$IMAGE" >/dev/null || true
     python3 - "$IMAGE" "$OUT" <<'PY'
 import re
 import sys
@@ -32,7 +25,7 @@ with open(image, "rb") as f:
     f.seek((start + 16) * SECTOR)
     pvd = f.read(SECTOR)
     if pvd[1:6] != b"CD001":
-        sys.exit(0)  # single-layer image
+        sys.exit(0)
     root_lba = int.from_bytes(pvd[158:162], "little")
     root_size = int.from_bytes(pvd[166:170], "little")
     f.seek((start + root_lba) * SECTOR)
@@ -46,7 +39,6 @@ with open(image, "rb") as f:
         pos += length
         if flags & 2 or not name.strip("\x00\x01"):
             continue
-        # The name comes from the image: only accept a plain file name.
         if not re.fullmatch(r"[A-Za-z0-9_.\-]+", name) or name in (".", ".."):
             print(f"second layer: skipping entry with unexpected name {name!r}")
             continue
