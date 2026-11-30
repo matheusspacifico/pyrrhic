@@ -37,7 +37,9 @@ add_subdirectory("${PYRRHIC_PS2RECOMP_DIR}/ps2xIOP" ps2xIOP EXCLUDE_FROM_ALL)
 add_subdirectory("${PYRRHIC_PS2RECOMP_DIR}/ps2xRuntime" ps2xRuntime EXCLUDE_FROM_ALL)
 
 file(GLOB PYRRHIC_RECOMP_SOURCES CONFIGURE_DEPENDS "${PYRRHIC_RECOMP_DIR}/*.cpp")
-file(GLOB PYRRHIC_GAME_SOURCES CONFIGURE_DEPENDS "${PYRRHIC_ROOT}/src/game/*.cpp")
+file(GLOB PYRRHIC_GAME_SOURCES CONFIGURE_DEPENDS
+    "${PYRRHIC_ROOT}/src/game/*.cpp"
+    "${PYRRHIC_ROOT}/src/platform/pc/*.cpp")
 
 # The generated code is its own object library so that editing handwritten sources never
 # reshuffles its unity batches (which would recompile all of it).
@@ -50,6 +52,7 @@ add_executable(pyrrhic_pc
     ${PYRRHIC_GAME_SOURCES}
     $<TARGET_OBJECTS:pyrrhic_recomp>
 )
+target_include_directories(pyrrhic_pc PRIVATE "${PYRRHIC_ROOT}/src")
 target_link_libraries(pyrrhic_pc PRIVATE ps2_runtime)
 target_link_options(pyrrhic_pc PRIVATE -Wl,-Map=pyrrhic_pc.map)
 
