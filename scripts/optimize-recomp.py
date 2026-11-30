@@ -9,13 +9,14 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ALL_STEPS = ("entry", "pc", "locals", "calls", "memory")
+ALL_STEPS = ("entry", "pc", "locals", "calls", "memory", "vu0")
+DEFAULT_STEPS = ("entry", "pc", "locals", "calls", "memory")
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--src", default=str(ROOT / "generated/recomp-trim"))
 parser.add_argument("--out", default=str(ROOT / "generated/recomp-opt"))
 parser.add_argument("--list", required=True)
-parser.add_argument("--steps", default=",".join(ALL_STEPS))
+parser.add_argument("--steps", default=",".join(DEFAULT_STEPS))
 parser.add_argument("--keep-dispatch-from", action="append", default=[])
 parser.add_argument("--optimize", default="")
 parser.add_argument("--top", type=int, default=0)
@@ -471,7 +472,7 @@ def rewriteFile(text, stats):
         while lines[end] != "}":
             end += 1
         try:
-            if not STEPS:
+            if not STEPS - {"vu0"}:
                 raise Unsupported("no steps requested")
             rewriter, body = rewriteFunction(match.group(1), lines[index + 1:end])
             stats["direct calls"] += rewriter.directCalls
@@ -499,6 +500,37 @@ def rewriteFile(text, stats):
         position = next(i for i, line in enumerate(result) if RE_FUNC.match(line))
         result = result[:position] + prefix + result[position:] + suffix + [""]
     return "\n".join(result)
+
+
+VU0_REG = r"ctx->vu0_(?:vf\[\d+\]|acc)"
+VU0_SET = r"_mm_set_epi32\((-1|0), (-1|0), (-1|0), (-1|0)\)"
+VU0_TAIL = (r"(?:__m128i mask = (?P<set1>%s); )?(?P<dest>%s) = (?:_mm_blendv_ps|PS2_VBLEND)\((?P=dest), res, "
+            r"_mm_castsi128_ps\((?:mask|(?P<set2>%s))\)\); \}" % (VU0_SET, VU0_REG, VU0_SET))
+VU0_B = r"(?:(?P<b>%s)|_mm_shuffle_ps\((?P<x>%s), (?P=x), _MM_SHUFFLE\((?P<lane>\d),(?P=lane),(?P=lane),(?P=lane)\)\))" % (VU0_REG, VU0_REG)
+RE_VU0_OP = re.compile(r"\{ __m128 res = PS2_V(?P<op>ADD|SUB|MUL)\((?P<a>%s), %s\); %s" % (VU0_REG, VU0_B, VU0_TAIL))
+RE_VU0_MADD = re.compile(
+    r"\{ __m128 mul_res = PS2_VMUL\((?P<a>%s), %s\); __m128 res = PS2_V(?P<op>ADD|SUB)\(ctx->vu0_acc, mul_res\); %s"
+    % (VU0_REG, VU0_B, VU0_TAIL))
+RE_VU0_ANY = re.compile(r"PS2_V(?:ADD|SUB|MUL)\(")
+VU0_OPS = {"ADD": "Ps2VecOp::Add", "SUB": "Ps2VecOp::Sub", "MUL": "Ps2VecOp::Mul"}
+
+
+def rewriteVu0(text, stats):
+    def emit(match, fused):
+        mask = re.search(VU0_SET, match.group("set1") or match.group("set2")).groups()
+        bits = sum(1 << (3 - i) for i, value in enumerate(mask) if value == "-1")
+        lane = match.group("lane")
+        name = ("pyrVu0Madd" if fused else "pyrVu0Op") + ("Lane" if lane else "")
+        parameters = "%s, %du" % (VU0_OPS[match.group("op")], bits) + (", %su" % lane if lane else "")
+        operands = [match.group("dest")] + (["ctx->vu0_acc"] if fused else []) + [match.group("a"), match.group("x") or match.group("b")]
+        stats["vu0: one call"] += 1
+        return "%s<%s>(%s);" % (name, parameters, ", ".join(operands))
+
+    text = RE_VU0_MADD.sub(lambda m: emit(m, True), text)
+    text = RE_VU0_OP.sub(lambda m: emit(m, False), text)
+    stats["vu0: left as generated"] += len(RE_VU0_ANY.findall(text))
+    position = text.index("#include")
+    return text[:position] + '#include "runtime/lean_vector.h"\n' + text[position:]
 
 
 RE_INSN_COMMENT = re.compile(r"^([ \t]*)// (0x[0-9a-f]+): 0x[0-9a-f]+ .*$", re.M)
@@ -545,8 +577,10 @@ def main():
     stats = Counter()
     for rank, name in enumerate(hot):
         text = (SRC / name).read_text()
-        if STEPS or args.optimize:
+        if STEPS - {"vu0"} or args.optimize:
             text = rewriteFile(text, stats)
+        if "vu0" in STEPS:
+            text = rewriteVu0(text, stats)
         if args.count_hooks:
             text = RE_INSN_COMMENT.sub(lambda m: "%s\n%sPYR_COUNT(%su);" % (m.group(0), m.group(1), m.group(2)), text)
         target = "00hot_%04d_%s" % (rank, name)
