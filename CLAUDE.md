@@ -32,7 +32,8 @@ Read first: `docs/ROADMAP.md` (current milestone), `docs/ARCHITECTURE.md`, `docs
    conventional commits (`type(scope): summary`, no body; the Co-Authored-By trailer is fine).
    Never push unless asked.
 8. Don't state unverified facts as fact in docs; mark them `ASSUMPTION` or `UNVERIFIED`.
-9. Don't run PS2Recomp/Ghidra on the game unless the current task says so.
+9. Running Ghidra/PS2Recomp on the local ELF is fine (M1+), but only ever writing into
+   `generated/`.
 
 ## Environment
 
@@ -54,6 +55,8 @@ scripts/deploy-3dslink.sh [file] [ip]    # send .3dsx to the 3DS (HBL netloader,
 
 scripts/build-ps2recomp.sh [--test]      # PS2Recomp host tools -> build/ps2recomp (523 tests)
 scripts/extract-elf.sh [image.iso]       # user's disc -> generated/disc/SCUS_973.99
+scripts/ghidra-export.sh                 # ELF -> generated/config/gow.toml + CSV (headless Ghidra)
+build/ps2recomp/ps2xRecomp/ps2_recomp generated/config/gow.toml   # -> generated/recomp/
 ```
 
 The 3DS build (Makefile/CMake) does not exist yet - it is created in M2. Update this section

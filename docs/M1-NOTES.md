@@ -33,6 +33,46 @@ Implications:
 
 ## Ghidra
 
-- Ghidra 12.2 ships no R5900 language (only generic MIPS). The usual add-on is
-  `ghidra-emotionengine-reloaded` (a 12.2 build exists in its v2.1.39 release).
-  Not installed yet - pending owner approval.
+- Ghidra 12.2 ships no R5900 language (only generic MIPS). Installed
+  `ghidra-emotionengine-reloaded` v2.1.39 (12.2 build) into `Ghidra/Extensions/`;
+  language id `r5900:LE:32:default`.
+- If Ghidra was unzipped on Windows, its launchers and `os/linux_x86_64/*` binaries lose
+  their execute bit; `chmod +x` them.
+- `scripts/ghidra-export.sh` runs import + auto-analysis + `ExportPS2Functions.java`
+  headlessly in about 1 minute.
+
+Export result (2026-11-29, default auto-analysis, no manual clean-up):
+
+| Metric | Value |
+|---|---|
+| Functions found by Ghidra | 5,692 |
+| Extra code labels exported as entries | 25,564 |
+| CSV records | 31,256 |
+| `.text` covered by records | 97.4% |
+| Stubs bound to runtime handlers | 47 |
+
+## Recompilation (2026-11-29)
+
+`ps2_recomp generated/config/gow.toml` -> `generated/recomp/`, 9 seconds.
+
+| Metric | Value |
+|---|---|
+| Functions processed / recompiled / stubs | 31,256 / 31,209 / 47 |
+| Decode failures, unhandled instructions, errors | 0 / 0 / 0 |
+| Warnings | 3,585, all "unresolved JR/JALR, promoted fallback entries" (jump tables / indirect jumps) |
+| Additional resumable entry points | 152,085 |
+| Output | 31,257 `.cpp` files + 2 headers, 4.6 M lines, 251 MB of C++ |
+| `register_functions.cpp` | 13.5 MB |
+
+Findings:
+- The recompiler accepts the whole ELF with zero errors on the first try.
+- **Output is far larger than the code size suggests.** Every Ghidra code label became its
+  own `entry_*` function that re-emits the tail of its parent function, so most code is
+  emitted several times, and each function carries resume-point dispatch. The earlier
+  8-17 MB ARM estimate is therefore void; binary size on 3DS is now a top risk again and
+  must be measured in M2. Likely levers: export fewer labels, dedupe entries, `-Os`,
+  `--gc-sections`, disabling log/tracker macros.
+- 3,585 indirect-jump sites fall back to runtime dispatch; each is a potential
+  correctness and performance hot spot.
+- Not yet compiled: whether 31k translation units build in reasonable time on PC is the
+  next thing to learn (upstream uses unity builds of 32 files + PCH).
