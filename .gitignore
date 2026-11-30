@@ -1,5 +1,5 @@
 # ---- Game files (never commit) ----
-game/
+/game/
 *.iso
 *.ISO
 *.bin
