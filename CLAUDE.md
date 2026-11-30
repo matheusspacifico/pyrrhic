@@ -126,5 +126,10 @@ there is no game runner for the 3DS.
 - No `float`->`double` promotion on 3DS (VFPv2 doubles are slow): use `f` suffixes, `-Wdouble-promotion`.
 - Game-specific addresses belong in `src/game/` overrides keyed by ELF name + CRC, with a
   comment describing the behaviour in our own words.
+- **No code comments** (they cost tokens on every read): none in C++, CMake, shell or Python,
+  including file headers, usage blocks, `#endif` labels and trailing notes. Put the "why" in
+  names or `docs/`. Only exceptions: the SPDX line, shebangs, and in `src/game/`
+  a short comment for facts about the game binary that code cannot express (what an address
+  or protocol field does, measured behaviour, `ASSUMPTION`). Don't add comments when editing.
 - Every new source file starts with `// SPDX-License-Identifier: GPL-3.0-only`.
 - Keep docs short; when a decision is made, add a line to `docs/DECISIONS.md`.
