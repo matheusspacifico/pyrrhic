@@ -32,6 +32,12 @@
 #include <utility>
 #include <vector>
 
+namespace pyrrhic
+{
+    // Defined only in instruction-counting builds (src/runtime/insn_count.cpp).
+    void countedFrameBoundary() __attribute__((weak));
+}
+
 namespace
 {
     struct Binding
@@ -310,6 +316,10 @@ namespace
                 runtime->eeScheduler().dispatchIrq(false, kIntcCauseGs);
                 ++g_drawWaitRaised[Index];
             }
+        }
+        if (Index == 1 && pyrrhic::countedFrameBoundary != nullptr)
+        {
+            pyrrhic::countedFrameBoundary();
         }
         if (Index == 1 && g_traceFrames)
         {

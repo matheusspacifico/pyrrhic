@@ -18,6 +18,9 @@ set(PYRRHIC_RECOMP_DIR "${PYRRHIC_ROOT}/generated/recomp" CACHE PATH
     "Recompiler output directory (game-derived, never committed)")
 set(PYRRHIC_UNITY_BATCH_SIZE 32 CACHE STRING "Generated files per unity translation unit (0 = no unity build)")
 option(PYRRHIC_PCH "Precompile the runtime headers for the generated code" ON)
+option(PYRRHIC_SCALAR128 "Use the scalar 128-bit register implementation (src/simd) instead of SSE, as the 3DS build does" OFF)
+option(PYRRHIC_COUNT_INSNS "Count executed guest instructions; needs recompiler output from scripts/instrument-recomp.sh" OFF)
+option(PYRRHIC_LEAN_MEMORY "Compile generated code with the smaller memory-access macros (src/runtime/lean_memory.h)" OFF)
 
 if(NOT EXISTS "${PYRRHIC_RECOMP_DIR}/register_functions.cpp")
     message(FATAL_ERROR
@@ -30,8 +33,15 @@ set(PS2X_ENABLE_SCCACHE OFF CACHE BOOL "")
 set(PS2X_ENABLE_LTO OFF CACHE BOOL "")       # LTO over the generated code needs many GB
 set(PS2X_ENABLE_DEBUG_UI OFF CACHE BOOL "")  # avoids fetching imgui/rlImGui
 
-# SSE4.1 is what upstream's top-level build assumes for the 128-bit register macros.
-add_compile_options(-msse4.1)
+if(PYRRHIC_SCALAR128)
+    # The runtime headers include "sse2neon.h" under this define; src/simd answers that name
+    # with the scalar implementation. Must cover the runtime too: it changes R5900Context.
+    add_compile_definitions(USE_SSE2NEON)
+    include_directories(BEFORE "${PYRRHIC_ROOT}/src/simd")
+else()
+    # SSE4.1 is what upstream's top-level build assumes for the 128-bit register macros.
+    add_compile_options(-msse4.1)
+endif()
 
 add_subdirectory("${PYRRHIC_PS2RECOMP_DIR}/ps2xIOP" ps2xIOP EXCLUDE_FROM_ALL)
 add_subdirectory("${PYRRHIC_PS2RECOMP_DIR}/ps2xRuntime" ps2xRuntime EXCLUDE_FROM_ALL)
@@ -43,8 +53,23 @@ file(GLOB PYRRHIC_GAME_SOURCES CONFIGURE_DEPENDS
 
 # The generated code is its own object library so that editing handwritten sources never
 # reshuffles its unity batches (which would recompile all of it).
+if(PYRRHIC_LEAN_MEMORY)
+    list(APPEND PYRRHIC_GAME_SOURCES "${PYRRHIC_ROOT}/src/runtime/lean_memory.cpp")
+endif()
+
+if(PYRRHIC_COUNT_INSNS)
+    list(APPEND PYRRHIC_GAME_SOURCES "${PYRRHIC_ROOT}/src/runtime/insn_count.cpp")
+endif()
+
 add_library(pyrrhic_recomp OBJECT ${PYRRHIC_RECOMP_SOURCES})
-target_include_directories(pyrrhic_recomp PRIVATE "${PYRRHIC_RECOMP_DIR}")
+target_include_directories(pyrrhic_recomp PRIVATE "${PYRRHIC_RECOMP_DIR}" "${PYRRHIC_ROOT}/src")
+if(PYRRHIC_LEAN_MEMORY)
+    # Force-included so that its macros replace the runtime's in every generated file.
+    target_compile_options(pyrrhic_recomp PRIVATE "SHELL:-include runtime/lean_memory.h")
+endif()
+if(PYRRHIC_COUNT_INSNS)
+    target_compile_options(pyrrhic_recomp PRIVATE "SHELL:-include runtime/insn_count.h")
+endif()
 target_link_libraries(pyrrhic_recomp PRIVATE ps2_runtime)
 
 add_executable(pyrrhic_pc
