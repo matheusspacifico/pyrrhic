@@ -1,0 +1,83 @@
+# ---- Game files (never commit) ----
+game/
+*.iso
+*.ISO
+*.bin
+*.BIN
+*.cue
+*.img
+*.mdf
+*.mds
+*.nrg
+*.chd
+*.cso
+*.zso
+*.gz
+*.7z
+*.zip
+*.rar
+*.elf
+*.ELF
+*.irx
+*.IRX
+*.pss
+*.PSS
+*.vag
+*.VAG
+*.wad
+*.WAD
+*.pak
+*.PAK
+*.psw
+*.PSW
+*.vpk
+*.VPK
+S[CL][UEP][SMD]_*
+SYSTEM.CNF
+
+# ---- Anything generated from the game ----
+generated/
+recomp_out/
+extracted/
+assets/
+dumps/
+ps2_recompiled_functions.*
+ps2_recompiled_stubs.h
+register_functions.cpp
+# Ghidra projects and exports
+*.gpr
+*.rep/
+*.gzf
+# Memory card / save states
+*.ps2
+*.mcd
+*.p2s
+
+# ---- Build output (3DS binaries contain recompiled game code: never distribute) ----
+build/
+build-*/
+out/
+*.3dsx
+*.3ds
+*.cia
+*.cxi
+*.smdh
+*.bnr
+*.o
+*.d
+*.a
+*.map
+*.lst
+compile_commands.json
+
+# ---- Local / editor ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+*.log
+.env
+.claude/settings.local.json
+
+# Full-size artwork sources (kept locally)
+assets-original/masters/
