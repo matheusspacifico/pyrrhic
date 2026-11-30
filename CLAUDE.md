@@ -5,7 +5,16 @@ recompilation with [PS2Recomp](tools/PS2Recomp). Game logic is recompiled MIPS -
 hardware (GS/VU1, SPU2, IOP, pad) is replaced by 3DS-native code. Public GPL-3.0 repo; users
 supply their own disc image.
 
-Read first: `docs/ROADMAP.md` (current milestone), `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`.
+**Current milestone: M1** (PC recompilation pipeline; next step is the PC runner target in
+`src/platform/pc/`). Update this line when the milestone or next step changes.
+
+Docs - read only what the task needs:
+- `docs/ROADMAP.md` - milestones and exit criteria
+- `docs/ARCHITECTURE.md` - pipeline, PS2Recomp components, our layers, open questions
+- `docs/DECISIONS.md` - decision log (check before reopening a settled question)
+- `docs/HARDWARE.md` - PS2 vs 3DS specs and porting constraints
+- `docs/M1-NOTES.md` - measured results: ELF, Ghidra export, recompilation
+- `docs/LEGAL.md`, `docs/PRODUCT.md` - commit policy, scope and targets
 
 ## HARD RULES
 
