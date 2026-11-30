@@ -84,4 +84,8 @@ static inline void pyrWrite128(uint8_t *rdram, R5900Context *ctx, PS2Runtime *ru
 #define WRITE64(addr, val) pyrWrite64(rdram, ctx, runtime, (uint32_t)(addr), (uint64_t)(val))
 #define WRITE128(addr, val) pyrWrite128(rdram, ctx, runtime, (uint32_t)(addr), (val))
 
+#ifdef PYRRHIC_LEAN_VECTOR
+#include "runtime/lean_vector.h"
+#endif
+
 #endif

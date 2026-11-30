@@ -18,6 +18,7 @@ set(PYRRHIC_BENCH_INSTRUCTIONS 0 CACHE STRING
     "Guest instructions the PC counting build reports for the same replay (0 = unknown)")
 set(PYRRHIC_BENCH_CHECKSUM 0 CACHE STRING "State checksum the PC build reports for the same replay (0 = unknown)")
 option(PYRRHIC_BENCH_PERF "Read the ARM11 performance counters during the replay (one event pair per frame)" OFF)
+option(PYRRHIC_LEAN_VECTOR "Compile generated code with the lane-by-lane VU0 add, subtract and multiply (src/runtime/lean_vector.h)" OFF)
 set(PYRRHIC_BENCH_LABEL "" CACHE STRING "Variant name shown in the report and appended to its file name")
 
 if(EXISTS "${PYRRHIC_RECOMP_DIR}/register_functions.cpp")
@@ -61,6 +62,9 @@ if(PYRRHIC_WITH_GAME)
     add_library(pyrrhic_recomp OBJECT ${PYRRHIC_RECOMP_SOURCES} "${PYRRHIC_STATIC_TABLE}")
     target_include_directories(pyrrhic_recomp PRIVATE "${PYRRHIC_RECOMP_DIR}" ${PYRRHIC_RUNTIME_INCLUDES})
     target_compile_options(pyrrhic_recomp PRIVATE -Os "SHELL:-include runtime/lean_memory.h")
+    if(PYRRHIC_LEAN_VECTOR)
+        target_compile_definitions(pyrrhic_recomp PRIVATE PYRRHIC_LEAN_VECTOR=1)
+    endif()
     set_target_properties(pyrrhic_recomp PROPERTIES
         UNITY_BUILD ON
         UNITY_BUILD_BATCH_SIZE "${PYRRHIC_UNITY_BATCH_SIZE}")
