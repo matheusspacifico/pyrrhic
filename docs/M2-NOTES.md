@@ -173,7 +173,8 @@ Frame replay (40 frames, wait routine excluded):
   The same build runs its tight loops several times faster (table below, and the game's own
   delay loop at 31 M/s), so the game code is dominated by cache misses rather than by
   instruction count: 19.9 MB of code and a 1.4 KB register context against 16 KB L1
-  caches and no L2. ASSUMPTION about the cause; not profiled on the device.
+  caches and no L2. ASSUMPTION about the cause; not profiled on the device. (Measured later,
+  section 10: mostly instruction count, a third instruction-cache stalls.)
 - Logic alone would cap the front-end at 11 frames per second on Old 3DS (9 scaled) before
   any rendering, audio, IOP work or the second guest thread.
 - The New 3DS column is arithmetic, not a measurement. Its L2 cache could make the real
@@ -329,10 +330,58 @@ Old 3DS XL, one run each, 40 replayed frames, same build of the handwritten code
   E 45: right for A to C, wrong for E.
 - By the same estimate memory accesses are about half of the executed bytes (11% of
   instructions are `lw` at about 43 bytes each) and VU0 operations cost 150-200 bytes each.
-- What limits the game code on the device (instruction cache, data cache, TLB or plain
-  instruction count) is still an ASSUMPTION; the ARM11 performance counters were not read.
+- What limits the game code on the device is measured in section 10.
 
 Not tried: unchecked access for every RAM address (fails on PC: some hot functions touch
 hardware registers; it would need a per-site list), skipping upper-half stores of
 registers that are dead by the calling convention (changes the register checksum),
 a recompiler back end that types values as 32-bit and allocates host registers itself.
+
+## 10. Where the time goes: ARM11 performance counters (2026-11-30)
+
+`-DPYRRHIC_BENCH_PERF=ON` reads the CPU's cycle counter and two event counters during the
+replay (`src/platform/3ds/perf_counters_3ds.cpp`). The stock kernel's
+`svcControlPerformanceCounter` works on the retail Old 3DS under Luma3DS (result 0), so no
+kernel-mode code was needed; the `svc 0x80` fallback in that file has never run. One event
+pair per frame, eight pairs over the 40 frames, wait routine excluded, figures are means
+of 5 frames. Event numbers from the ARM11 MPCore manual (DDI 0360F, table 3.41). One run
+per variant; counters include kernel and interrupt activity on the core.
+
+Per replayed frame (373,025 guest instructions):
+
+| | Z (control) | E (best of section 9) |
+|---|---|---|
+| CPU cycles | 23.9 M | 18.4 M |
+| ARM instructions executed | 9.36 M | 7.17 M |
+| per guest instruction | **25.1** | 19.2 |
+| cycles per ARM instruction | 2.55 | 2.57 |
+| Cycles stalled waiting for instructions (cache or micro-TLB miss) | 7.51 M (31%) | 6.37 M (35%) |
+| Cycles stalled on a data dependency | 4.03 M (17%) | 2.91 M (16%) |
+| Instruction cache misses | 202,925 | 176,135 |
+| Data cache reads / read misses | 2.75 M / 18,690 | 2.30 M / 13,281 |
+| Data cache writes / write misses | 1.19 M / 7,041 | 0.95 M / 5,985 |
+| Micro-TLB misses, instruction / data | 740 / 53,112 | 178 / 17,506 |
+| Main TLB misses | 59 | 42 |
+| Branches / mispredicted | 0.97 M / 94,732 | 0.67 M / 65,731 |
+| Program-counter changes | 0.92 M | 0.52 M |
+| External memory requests | 30,629 | 20,766 |
+
+- The cycle counter agrees with the timer: 23.9 M cycles is 89 ms at 268 MHz.
+- **The main cost is the number of ARM instructions: 25 per guest instruction**, more than
+  twice the 11 that the static size suggests (section 1). The executed mix is heavier than
+  the average of the image and includes the out-of-line helpers (memory access, dispatcher,
+  the scalar 128-bit and PS2 float routines). 2.5 program-counter changes per guest
+  instruction in Z point the same way.
+- **Instruction-cache stalls are about a third of the time**, 37 cycles per miss if all of
+  that stall time is misses; one miss per 1.8 guest instructions.
+- **Data cache and TLB are not the problem**: under 1% of data reads miss, main-TLB misses
+  are a few dozen per frame. The assumption of section 6 (dominated by cache misses, 1.4 KB
+  context against the data cache) was wrong on the data side and a third right on the
+  instruction side.
+- The rewrite of section 9 removed 23% of the executed instructions and 13% of the
+  instruction-cache misses; cycles per instruction did not change.
+- Budget for 15 fps: 8.5 M cycles per frame, 23 per guest instruction. At the measured 2.6
+  cycles per ARM instruction that is 9 ARM instructions per guest instruction including
+  every helper; fewer stalls would allow more. ESTIMATE, not a measurement.
+- Not measured: which guest instructions or helpers account for the 25 (a per-function
+  counter read would show it).

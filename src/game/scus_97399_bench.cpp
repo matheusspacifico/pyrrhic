@@ -2,6 +2,7 @@
 #include "scus_97399_bench.h"
 
 #include "hal/clock.h"
+#include "hal/perf_counters.h"
 #include "ps2_runtime_macros.h"
 #include "ps2_runtime.h"
 #include "runtime/mini_runtime.h"
@@ -89,6 +90,36 @@ namespace pyrrhic::game
             ReplayResult result = {};
         };
         ReplayState s;
+        bool g_perfEnabled = false;
+        bool g_perfRunning = false;
+        uint32_t g_perfPair = 0;
+
+        void perfCloseFrame()
+        {
+            if (!g_perfRunning)
+            {
+                return;
+            }
+            const hal::PerfSample sample = hal::perfStop();
+            g_perfRunning = false;
+            ReplayPerf &total = s.result.perf[g_perfPair];
+            total.cycles += sample.cycles;
+            total.count0 += sample.count0;
+            total.count1 += sample.count1;
+            ++total.frames;
+        }
+
+        void perfOpenFrame(uint32_t frame)
+        {
+            const uint32_t pairs = hal::perfPairCount() < kMaxPerfPairs ? hal::perfPairCount() : kMaxPerfPairs;
+            if (!g_perfEnabled || pairs == 0u)
+            {
+                return;
+            }
+            g_perfPair = frame % pairs;
+            g_perfRunning = true;
+            hal::perfStart(g_perfPair);
+        }
 
         uint64_t countedInstructions()
         {
@@ -231,6 +262,10 @@ namespace pyrrhic::game
         {
             s.waiting = false;
             s.frameWaitTicks += hal::clockTicks() - s.waitStartTicks;
+            if (g_perfRunning)
+            {
+                hal::perfResume();
+            }
             s.result.waitInstructions += countedInstructions() - s.waitStartInstructions;
         }
 
@@ -244,6 +279,10 @@ namespace pyrrhic::game
             if (ctx == &s.context && !s.waiting)
             {
                 s.waiting = true;
+                if (g_perfRunning)
+                {
+                    hal::perfPause();
+                }
                 s.waitStartTicks = hal::clockTicks();
                 s.waitStartInstructions = countedInstructions();
             }
@@ -262,6 +301,7 @@ namespace pyrrhic::game
 
         void endOfFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
+            perfCloseFrame();
             const uint64_t now = hal::clockTicks();
             if (s.framesSeen != 0u)
             {
@@ -285,6 +325,7 @@ namespace pyrrhic::game
             ++s.framesSeen;
             s.frameStartTicks = hal::clockTicks();
             s.frameWaitTicks = 0;
+            perfOpenFrame(s.framesSeen - 1u);
             finishPendingDraw();
             s.originalEndOfFrame(rdram, ctx, runtime);
         }
@@ -299,6 +340,11 @@ namespace pyrrhic::game
             }
             return hash;
         }
+    }
+
+    void setReplayPerfCounters(bool enabled)
+    {
+        g_perfEnabled = enabled;
     }
 
     bool loadReplaySnapshot(const char *path, const char **error)

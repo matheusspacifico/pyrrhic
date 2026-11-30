@@ -12,6 +12,7 @@ namespace pyrrhic::bench
         uint32_t frames;
         uint64_t knownLogicInstructions;
         uint64_t knownChecksum;
+        bool perfCounters;
     };
 
     void runSynthetic();

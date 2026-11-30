@@ -17,6 +17,7 @@ set(PYRRHIC_BENCH_FRAMES 40 CACHE STRING "Frames to replay")
 set(PYRRHIC_BENCH_INSTRUCTIONS 0 CACHE STRING
     "Guest instructions the PC counting build reports for the same replay (0 = unknown)")
 set(PYRRHIC_BENCH_CHECKSUM 0 CACHE STRING "State checksum the PC build reports for the same replay (0 = unknown)")
+option(PYRRHIC_BENCH_PERF "Read the ARM11 performance counters during the replay (one event pair per frame)" OFF)
 set(PYRRHIC_BENCH_LABEL "" CACHE STRING "Variant name shown in the report and appended to its file name")
 
 if(EXISTS "${PYRRHIC_RECOMP_DIR}/register_functions.cpp")
@@ -38,6 +39,7 @@ add_link_options(-Wl,--gc-sections)
 set(PYRRHIC_BENCH_SOURCES
     "${PYRRHIC_ROOT}/src/platform/3ds/bench_main.cpp"
     "${PYRRHIC_ROOT}/src/platform/3ds/clock_3ds.cpp"
+    "${PYRRHIC_ROOT}/src/platform/3ds/perf_counters_3ds.cpp"
     "${PYRRHIC_ROOT}/bench/synthetic.cpp"
     "${PYRRHIC_ROOT}/src/runtime/mini_runtime.cpp"
     "${PYRRHIC_ROOT}/src/runtime/report.cpp"
@@ -78,6 +80,9 @@ add_executable(pyrrhic-bench ${PYRRHIC_BENCH_SOURCES})
 target_include_directories(pyrrhic-bench PRIVATE "${PYRRHIC_ROOT}/bench" ${PYRRHIC_RUNTIME_INCLUDES})
 target_compile_options(pyrrhic-bench PRIVATE -O2 -Wall -Wdouble-promotion)
 target_link_options(pyrrhic-bench PRIVATE -Wl,-Map=pyrrhic-bench.map)
+if(PYRRHIC_BENCH_PERF)
+    target_compile_definitions(pyrrhic-bench PRIVATE PYRRHIC_BENCH_PERF=1)
+endif()
 target_compile_definitions(pyrrhic-bench PRIVATE "PYRRHIC_BENCH_LABEL=\"${PYRRHIC_BENCH_LABEL}\"")
 if(PYRRHIC_WITH_GAME)
     target_compile_definitions(pyrrhic-bench PRIVATE

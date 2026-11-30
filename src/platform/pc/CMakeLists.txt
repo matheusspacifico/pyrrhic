@@ -97,6 +97,7 @@ set_source_files_properties("${PYRRHIC_RECOMP_DIR}/register_functions.cpp" PROPE
 add_executable(pyrrhic_bench_pc EXCLUDE_FROM_ALL
     "${PYRRHIC_ROOT}/src/platform/pc/bench/bench_main.cpp"
     "${PYRRHIC_ROOT}/src/platform/pc/pc_clock.cpp"
+    "${PYRRHIC_ROOT}/src/platform/pc/pc_perf_counters.cpp"
     "${PYRRHIC_ROOT}/bench/replay.cpp"
     "${PYRRHIC_ROOT}/bench/synthetic.cpp"
     "${PYRRHIC_ROOT}/src/game/scus_97399_bench.cpp"

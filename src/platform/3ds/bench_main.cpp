@@ -112,6 +112,9 @@ int main(int argc, char **argv)
     config.frames = PYRRHIC_BENCH_FRAMES;
     config.knownLogicInstructions = PYRRHIC_BENCH_INSTRUCTIONS;
     config.knownChecksum = PYRRHIC_BENCH_CHECKSUM;
+#ifdef PYRRHIC_BENCH_PERF
+    config.perfCounters = true;
+#endif
     if (config.snapshotPath != nullptr)
     {
         pyrrhic::bench::runReplay(config);
