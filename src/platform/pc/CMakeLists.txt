@@ -50,6 +50,8 @@ file(GLOB PYRRHIC_RECOMP_SOURCES CONFIGURE_DEPENDS "${PYRRHIC_RECOMP_DIR}/*.cpp"
 file(GLOB PYRRHIC_GAME_SOURCES CONFIGURE_DEPENDS
     "${PYRRHIC_ROOT}/src/game/*.cpp"
     "${PYRRHIC_ROOT}/src/platform/pc/*.cpp")
+# The frame replay belongs to the benchmark target (minimal runtime), not to the runner.
+list(FILTER PYRRHIC_GAME_SOURCES EXCLUDE REGEX "_bench\\.cpp$")
 list(APPEND PYRRHIC_GAME_SOURCES "${PYRRHIC_ROOT}/src/runtime/snapshot.cpp")
 
 # The generated code is its own object library so that editing handwritten sources never

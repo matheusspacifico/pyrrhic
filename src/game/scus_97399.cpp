@@ -14,6 +14,7 @@
 // is replaced natively in scus_97399_files.cpp.
 #include "game_overrides.h"
 #include "scus_97399_files.h"
+#include "scus_97399_input.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
 #include "runtime/ee_scheduler.h"
@@ -358,6 +359,10 @@ namespace
                 ++g_drawWaitRaised[Index];
             }
         }
+        if (Index == 1)
+        {
+            pyrrhic::game::inputFrameBoundary(runtime);
+        }
         if (Index == 1 && g_snapshotFrame != 0u)
         {
             maybeWriteSnapshot(rdram, ctx, runtime);
@@ -426,6 +431,7 @@ namespace
         }
 
         pyrrhic::game::installScus97399FileService(runtime);
+        pyrrhic::game::installScus97399Input(runtime);
 
         if (const char *frame = std::getenv("PYRRHIC_SNAPSHOT_FRAME"))
         {
