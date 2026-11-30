@@ -1,13 +1,13 @@
 # Roadmap
 
 Each milestone has exit criteria that can be checked by running something.
-**Current milestone: M1 (exit criteria met 2026-11-30; M2 not started).**
+**Current milestone: M2 done 2026-11-30, result no-go (DECISIONS.md #32). M3-M7 are on hold.**
 
 ## M0 - Toolchain  ✅ done
 
 devkitPro toolchain builds a `.3dsx`; repo, submodule, docs and game-data guard in place.
 
-## M1 - PC recompilation pipeline  ⬅ current
+## M1 - PC recompilation pipeline  ✅ done
 
 Goal: the game's ELF recompiles and boots on PC with stock PS2Recomp.
 
@@ -31,7 +31,10 @@ overrides.
 
 Stretch: title screen or first in-game frame visible on PC.
 
-## M2 - 3DS logic benchmark (go / no-go)
+## M2 - 3DS logic benchmark (go / no-go)  ✅ done: NO-GO
+
+Results in `docs/M2-NOTES.md`: 4.18 M guest instructions/s and 89 ms of logic per replayed
+front-end frame on Old 3DS; 21.6 MB image; 9.7 MB free with a minimal runtime.
 
 Goal: measure whether an Old 3DS can run the game logic.
 
@@ -42,12 +45,12 @@ Goal: measure whether an Old 3DS can run the game logic.
 4. Measure memory: binary size, heap after init, free linear/app heap.
 
 Exit criteria:
-- [ ] `.3dsx` with the full recompiled code links and launches on Old 3DS hardware.
-- [ ] Reported on-device: emulated EE instructions/second, ms per logic frame (if a frame
+- [x] `.3dsx` with the full recompiled code links and launches on Old 3DS hardware.
+- [x] Reported on-device: emulated EE instructions/second, ms per logic frame (if a frame
       can be driven), binary size, peak memory.
-- [ ] New 3DS: no hardware available. Estimate by scaling Old 3DS results (clock ratio 3x,
+- [x] New 3DS: no hardware available. Estimate by scaling Old 3DS results (clock ratio 3x,
       L2 cache ignored) and label the result an ESTIMATE; Azahar only proves it boots.
-- [ ] Decision recorded in `docs/DECISIONS.md`:
+- [x] Decision recorded in `docs/DECISIONS.md` (#32: no-go, fails on both):
       - **Go (Old 3DS):** logic frame <= 25 ms average (leaves ~half of a 20 fps frame for
         render/audio) and everything fits in memory with >= 8 MB to spare.
       - **New 3DS only:** fails the above on Old 3DS, passes on the scaled estimate. Risky:
@@ -55,7 +58,7 @@ Exit criteria:
       - **No-go:** fails on both -> stop and write up.
       (Thresholds accepted in DECISIONS.md #17; revise before measuring, not after.)
 
-## M3 - File I/O and IOP
+## M3 - File I/O and IOP  (on hold, DECISIONS.md #32)
 
 - [ ] Game files read from SD (`sdmc:/3ds/<app>/...`) through the CDVD/file HAL.
 - [ ] Decision made: run original IRX on `ps2xIOP`'s interpreter vs. HLE the game's RPC services.
@@ -95,7 +98,9 @@ FMV, full-game playthrough, performance passes, New 3DS extras, other regions.
 
 ## Side tasks
 
-- [ ] Wire icon/banner into the 3DS build (`smdhtool`, with the first Makefile in M2).
-- [ ] Fork PS2Recomp for the 3DS platform work (start of M2); keep it rebased on upstream.
+- [x] Wire the icon into the 3DS build (`ctr_generate_smdh` in `src/platform/3ds/CMakeLists.txt`).
+      The banner needs a `.cia` build (bannertool/makerom, not installed); not done.
+- [ ] Fork PS2Recomp for the 3DS platform work; keep it rebased on upstream. Not needed in
+      M2 and not created (DECISIONS.md #31).
 - [ ] Verify third-party licenses pulled in via PS2Recomp.
 - [ ] CI: build handwritten code + run the game-data check.

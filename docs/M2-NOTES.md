@@ -150,6 +150,72 @@ upstream's. The GS FINISH interrupt and controller-bus workarounds (DECISIONS #2
 still in `src/game/`. The fork is needed when upstream's own runtime (scheduler, kernel
 calls, SIF) is ported to the 3DS, which is M3 work and depends on the decision below.
 
-## 6. On the Old 3DS XL
+## 6. On the Old 3DS XL (2026-11-30)
 
-PENDING - filled in after the device run.
+`build/3ds/pyrrhic-bench.3dsx` (built 13:02), sent with 3dslink, Luma3DS + Homebrew
+Launcher. Numbers transcribed by the owner from photos of both screens. One run.
+
+**It links, loads and runs.** The final-state checksum after 40 replayed frames is
+`991703f91a32655f`, the same as on PC: the ARM11 build with the scalar register
+implementation executed the same path and produced the same guest memory.
+
+Frame replay (40 frames, wait routine excluded):
+
+| | Old 3DS (measured) | New 3DS (ESTIMATE, x3 clock, L2 ignored) |
+|---|---|---|
+| Logic per replayed frame (373,025 instructions) | **89.16 ms** (best 87.90, worst 95.64) | 29.7 ms |
+| Recompiled game code speed | **4.18 M guest instructions/s** | 12.5 M/s |
+| Scaled to a full front-end frame (about 466,000 instructions, section 3) | about 111 ms | about 37 ms |
+| Threshold (DECISIONS #17) | 25 ms | 25 ms |
+| Short by | 3.6x (4.5x scaled) | 1.2x (1.5x scaled) |
+
+- 4.18 M/s is 64 CPU cycles per guest instruction, about 6 cycles per ARM instruction.
+  The same build runs its tight loops several times faster (table below, and the game's own
+  delay loop at 31 M/s), so the game code is dominated by cache misses rather than by
+  instruction count: 19.9 MB of code and a 1.4 KB register context against 16 KB L1
+  caches and no L2. ASSUMPTION about the cause; not profiled on the device.
+- Logic alone would cap the front-end at 11 frames per second on Old 3DS (9 scaled) before
+  any rendering, audio, IOP work or the second guest thread.
+- The New 3DS column is arithmetic, not a measurement. Its L2 cache could make the real
+  figure better than x3; there is no device to check (DECISIONS #16).
+- Not measured: an `-O2` build (about 5 MB larger), gameplay frames (heavier, section 3).
+
+Synthetic loops (million guest instructions per second):
+
+| alu32 | alu64 | memory | scalar float | VU0 vectors | call/return | C++ exception, 8 frames |
+|---|---|---|---|---|---|---|
+| 23.8 | 24.6 | 9.7 | 8.7 | 1.4 | 8.8 | 42.6 us per throw |
+
+- VU0 macro-mode code is the slowest by far: four scalar lanes plus the PS2 float range
+  checks per operation.
+- An exception costs about 11,000 CPU cycles. A few per frame (one per blocking kernel
+  call in upstream's scheduler) is well under a millisecond; not a problem at that rate.
+
+Memory (application region 64.00 MB, all of it committed to this process):
+
+| | MB |
+|---|---|
+| Image as reported on the device | 20.61 (ELF: 19.87 text + 1.74 data) |
+| Application heap / linear heap as configured | 41.36 / 2.00 |
+| Heap used after allocating guest RAM, scratchpad and register page | 32.12 |
+| **Heap free / linear free with everything loaded** | **9.24 / 0.46** |
+
+- The 64 MB assumption of HARDWARE.md holds. With the benchmark's minimal runtime 9.7 MB
+  stay free, so the ">= 8 MB to spare" criterion is met on paper, but nothing a real port
+  needs is in that figure (upstream runtime, IOP memory, textures, audio, file buffers).
+- The "largest free block" line printed 127.94 MB both times, which is impossible; the
+  probe is wrong (the allocator hands out address space it cannot back). Ignore it.
+- Reading the 12 MB snapshot from romfs in 4 KB pieces took 45.8 s (about 260 KB/s).
+  Irrelevant for the benchmark, a warning for M3-style file loading: read in large blocks.
+
+## 7. Result
+
+Against the thresholds agreed before measuring (DECISIONS #17): **no-go on Old 3DS**
+(89 ms against 25 ms on a front-end frame) and **the New 3DS estimate fails too** (30-37 ms).
+Recorded as DECISIONS #32. What would have to change is a 3.6-4.5x speed-up of the
+recompiled code on Old 3DS, on a workload lighter than gameplay. Untested ideas that
+target the measured bottleneck (code size and memory traffic): code generation that keeps
+hot guest registers in host registers within a block and writes only the low word for
+32-bit results, no per-instruction `pc` store, direct calls between recompiled functions
+instead of the dispatcher. None of them is measured; whether together they reach 4x is
+UNVERIFIED.

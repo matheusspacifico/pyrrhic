@@ -81,13 +81,16 @@ rasterising GS primitives on the CPU, intercept as high as possible:
    unmodified.
 2. **128-bit registers without NEON.** `R5900Context::r` is `__m128i[32]`, and the macros use
    ~135 SSE intrinsics. Options: a scalar `__m128i` shim header (drop-in, slow-ish), or change
-   codegen so plain 32/64-bit ops touch only the low words (needs recompiler changes). M2
-   measures the shim first.
+   codegen so plain 32/64-bit ops touch only the low words (needs recompiler changes).
+   MEASURED in M2: the shim (`src/simd/`) works unchanged on ARM11 and matches SSE, but
+   game code runs at 4.18 M guest instructions/s on Old 3DS, far too slow (M2-NOTES.md).
 3. **Memory on Old 3DS.** Budget in HARDWARE.md #5; size of the recompiled ARM code is unknown
-   until M2 (M1-NOTES.md). Can guest RAM be trimmed? UNVERIFIED.
+   until M2 (M1-NOTES.md). MEASURED: 21.6 MB image, 9.7 MB free next to 32 MB of guest RAM
+   and a minimal runtime. Can guest RAM be trimmed? UNVERIFIED.
 4. **EE threading model.** Upstream runs the game on a host thread and uses a C++ exception
    (`EeDispatcherTransfer`) to return to the dispatcher. 3DS threads are cooperative within a
    core and exceptions are slow on ARM; may need fibers/longjmp.
+   MEASURED: 42.6 us per throw through eight frames on Old 3DS; fine at a few per frame.
    Seen in M1: a generated function can also return early at a scheduler checkpoint and be
    resumed later, so host code that calls a guest function cannot assume it has finished
    when the call returns (overrides only tail-call for that reason).
@@ -99,9 +102,13 @@ rasterising GS primitives on the CPU, intercept as high as possible:
 6. **VU0 macro ops / FPU semantics.** PS2 floats are not IEEE (no NaN/Inf, clamping).
    Upstream emulates this; cost on VFPv2 unknown.
 7. **Indirect calls.** `lookupFunction` cost per `jalr` on ARM11 (hash vs. direct table).
+   The table is a direct array (1.65 MB). A synthetic call/return loop through the
+   dispatcher runs at 8.8 M guest instructions/s on Old 3DS (M2-NOTES.md).
 8. **Does GoW use self-modifying code, overlays or code loaded at runtime?** UNVERIFIED.
    Static recompilation cannot see code that is not in the main ELF.
 9. **Asset pipeline.** Where conversion happens (PC script vs. on-device at install) and the
    on-SD layout.
 10. **Compile time / link size.** Tens of thousands of generated functions with devkitARM;
-    unity builds and `-Os` vs `-O2` trade-offs to be measured.
+    unity builds and `-Os` vs `-O2` trade-offs to be measured. MEASURED: about 4 minutes
+    for the generated code at `-Os` in unity batches of 32; 19.0 MB (`-Os`, lean memory
+    macros) vs about 24 MB (`-O2`); the function table must be built as data (M2-NOTES.md).

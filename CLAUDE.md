@@ -5,17 +5,19 @@ recompilation with [PS2Recomp](tools/PS2Recomp). Game logic is recompiled MIPS -
 hardware (GS/VU1, SPU2, IOP, pad) is replaced by 3DS-native code. Public GPL-3.0 repo; users
 supply their own disc image.
 
-**Current milestone: M1, exit criteria met** (the PC runner boots into the game's main loop
-with a native file service; next step is starting M2, or the M1 stretch goal: check what is
-drawn and why the PC build is slow, see `docs/M1-NOTES.md`). Update this line when the
-milestone or next step changes.
+**Current milestone: M2 done, result NO-GO** (DECISIONS.md #32: Old 3DS runs the recompiled
+game at 4.18 M guest instructions/s, 89 ms of logic per front-end frame against a 25 ms
+threshold; the New 3DS estimate fails too). M3+ is on hold; next step is the owner's call
+(stop, or try the speed-up ideas in `docs/M2-NOTES.md` section 7 against the same benchmark).
+Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
 - `docs/ROADMAP.md` - milestones and exit criteria
 - `docs/ARCHITECTURE.md` - pipeline, PS2Recomp components, our layers, open questions
 - `docs/DECISIONS.md` - decision log (check before reopening a settled question)
 - `docs/HARDWARE.md` - PS2 vs 3DS specs and porting constraints
-- `docs/M1-NOTES.md` - measured results: ELF, Ghidra export, recompilation
+- `docs/M1-NOTES.md` - measured results: ELF, Ghidra export, recompilation, PC boot
+- `docs/M2-NOTES.md` - measured results: ARM size, scalar registers, frame cost, 3DS benchmark
 - `docs/LEGAL.md`, `docs/PRODUCT.md` - commit policy, scope and targets
 
 ## HARD RULES
@@ -63,7 +65,22 @@ scripts/fix-function-map.py [--trim-labels]  # -> generated/config-fixed/ (or co
 build/ps2recomp/ps2xRecomp/ps2_recomp generated/config-fixed/gow.toml   # -> generated/recomp/
 scripts/build-pc.sh                      # PC runner -> build/pc/pyrrhic_pc (full build ~10 min)
 scripts/run-pc.sh [seconds]              # boot it against generated/disc, summarise the log
+
+scripts/test-simd.sh                     # scalar 128-bit header vs real SSE (host)
+scripts/measure-arm-size.sh <name> <flags>   # generated code -> ARM11 objects, section sizes
+scripts/instrument-recomp.sh             # -> generated/recomp-trim-count (instruction counters)
+scripts/analyze-insn-counts.py [file]    # per-function guest instructions per frame (local output)
+scripts/build-3ds.sh [-D...]             # 3DS benchmark -> build/3ds/pyrrhic-bench.3dsx
+scripts/deploy-3dslink.sh [-s] build/3ds/pyrrhic-bench.3dsx <ip>   # be explicit: build/ holds several .3dsx
 ```
+
+Benchmark flow (docs/M2-NOTES.md section 4): build `build/pc-scalar` with
+`BUILD_DIR=$PWD/build/pc-scalar scripts/build-pc.sh -DPYRRHIC_RECOMP_DIR=$PWD/generated/recomp-trim-count
+-DPYRRHIC_SCALAR128=ON -DPYRRHIC_LEAN_MEMORY=ON -DPYRRHIC_COUNT_INSNS=ON`; take a snapshot with
+`PYRRHIC_SNAPSHOT_FRAME=60 PYRRHIC_SNAPSHOT_PATH=$PWD/generated/bench/frame60.pyrsnap` on
+`run-pc.sh`; `cmake --build build/pc-scalar --target pyrrhic_bench_pc` gives the reference
+instruction count and checksum to pass to `build-3ds.sh` (`-DPYRRHIC_BENCH_INSTRUCTIONS=`,
+`-DPYRRHIC_BENCH_CHECKSUM=`). `BUILD_DIR` for the PC scripts must be an absolute path.
 
 Trimmed variant: `ps2_recomp generated/config-trim/gow.toml`, then
 `BUILD_DIR=build/pc-trim scripts/build-pc.sh -DPYRRHIC_RECOMP_DIR=$PWD/generated/recomp-trim`.
@@ -72,14 +89,16 @@ RPC binds/calls, `PYRRHIC_TRACE_FILES=1` file opens and module commands,
 `PYRRHIC_TRACE_FRAMES=1` frame pacing, `PYRRHIC_PROFILE=1` guest program-counter samples,
 `PYRRHIC_PREFER_ARCHIVE=0|1` take repeated files from that archive.
 
-There is no 3DS build yet (created in M2); add it here when it exists.
+The 3DS build is the benchmark only (`src/platform/3ds/`, CMake with devkitPro's 3DS.cmake);
+there is no game runner for the 3DS.
 
 ## Repo layout
 
 | Path | Contents | Committed |
 |------|----------|-----------|
-| `src/` | handwritten code: `hal/`, `platform/{3ds,pc}/`, `game/` overrides | yes |
-| `bench/` | M2 logic benchmark | yes |
+| `src/` | handwritten code: `hal/`, `simd/`, `runtime/`, `platform/{3ds,pc}/`, `game/` overrides | yes |
+| `bench/` | M2 logic benchmark (synthetic loops, frame replay) | yes |
+| `tests/` | host-side checks (`simd/`) | yes |
 | `config/` | recompiler config templates | templates only |
 | `scripts/` | setup, checks, deploy, hooks | yes |
 | `docs/` | working docs | yes |

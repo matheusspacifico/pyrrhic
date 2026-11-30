@@ -54,12 +54,13 @@ multi-threaded CPU rasteriser (✔), unusable here. Hence the demake: fewer pass
 textures, cut effects, 400x240.
 
 ### 5. Memory budget under title takeover (Old 3DS)
-Rough, UNVERIFIED budget against ~64 MB:
+Budget against 64.00 MB (✔ measured on the Old 3DS XL under the Homebrew Launcher, M2-NOTES.md;
+other rows still UNVERIFIED). Measured free with only a minimal runtime loaded: 9.7 MB.
 
 | Item | Size |
 |---|---|
 | Guest RAM | 32 MB |
-| Recompiled code + runtime (`.text`) | unknown, top risk (M1-NOTES.md); measured in M2 |
+| Recompiled code + function table | 21.6 MB (✔ M2-NOTES.md: 19.9 MB code at `-Os`, 1.7 MB table) |
 | IOP RAM (if emulated) | 2 MB |
 | Textures/vertex buffers in linear heap | several MB |
 | Audio buffers, file cache, stacks | few MB |
