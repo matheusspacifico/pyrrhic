@@ -10,8 +10,10 @@ game at 4.18 M guest instructions/s, 89 ms of logic per front-end frame against 
 threshold; the New 3DS estimate fails too). M3+ is on hold. Measured afterwards: gameplay
 frames cost about the same as menu frames (0.46 M instructions, M2-NOTES.md section 8), so
 15 fps on Old 3DS needs about 2.8x. A prototype of the section 7 ideas reached 1.29x
-(M2-NOTES.md section 9, DECISIONS.md #34), so that target is not reachable this way. Next
-step is the owner's call (stop, measure the cause with the ARM11 performance counters, or
+(M2-NOTES.md section 9, DECISIONS.md #34), so that target is not reachable this way. The
+ARM11 counters show why (section 10, #35): 25 ARM instructions per guest instruction, a
+third of the time in instruction-cache stalls, data side fine; 15 fps needs about 9. Next
+step is the owner's call (stop, find which helpers and instructions make up the 25, or
 write a code generator of our own).
 Update this line when the milestone or next step changes.
 
@@ -86,7 +88,8 @@ Benchmark flow (docs/M2-NOTES.md section 4): build `build/pc-scalar` with
 `PYRRHIC_SNAPSHOT_FRAME=60 PYRRHIC_SNAPSHOT_PATH=$PWD/generated/bench/frame60.pyrsnap` on
 `run-pc.sh`; `cmake --build build/pc-scalar --target pyrrhic_bench_pc` gives the reference
 instruction count and checksum to pass to `build-3ds.sh` (`-DPYRRHIC_BENCH_INSTRUCTIONS=`,
-`-DPYRRHIC_BENCH_CHECKSUM=`). `BUILD_DIR` for the PC scripts must be an absolute path.
+`-DPYRRHIC_BENCH_CHECKSUM=`; `-DPYRRHIC_BENCH_PERF=ON` reads the ARM11 performance
+counters, `-DPYRRHIC_BENCH_LABEL=-x` names the report). `BUILD_DIR` for the PC scripts must be an absolute path.
 
 Trimmed variant: `ps2_recomp generated/config-trim/gow.toml`, then
 `BUILD_DIR=build/pc-trim scripts/build-pc.sh -DPYRRHIC_RECOMP_DIR=$PWD/generated/recomp-trim`.
