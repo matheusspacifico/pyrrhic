@@ -50,6 +50,7 @@ file(GLOB PYRRHIC_RECOMP_SOURCES CONFIGURE_DEPENDS "${PYRRHIC_RECOMP_DIR}/*.cpp"
 file(GLOB PYRRHIC_GAME_SOURCES CONFIGURE_DEPENDS
     "${PYRRHIC_ROOT}/src/game/*.cpp"
     "${PYRRHIC_ROOT}/src/platform/pc/*.cpp")
+list(APPEND PYRRHIC_GAME_SOURCES "${PYRRHIC_ROOT}/src/runtime/snapshot.cpp")
 
 # The generated code is its own object library so that editing handwritten sources never
 # reshuffles its unity batches (which would recompile all of it).
@@ -106,3 +107,24 @@ set_source_files_properties("${PYRRHIC_RECOMP_DIR}/register_functions.cpp" PROPE
     SKIP_PRECOMPILE_HEADERS ON
     COMPILE_OPTIONS "-O0"
 )
+
+# M2 benchmark, PC reference build: the same recompiled objects on the minimal runtime
+# (src/runtime/mini_runtime.cpp) instead of PS2Recomp's runtime library.
+add_executable(pyrrhic_bench_pc EXCLUDE_FROM_ALL
+    "${PYRRHIC_ROOT}/src/platform/pc/bench/bench_main.cpp"
+    "${PYRRHIC_ROOT}/src/platform/pc/pc_clock.cpp"
+    "${PYRRHIC_ROOT}/bench/replay.cpp"
+    "${PYRRHIC_ROOT}/bench/synthetic.cpp"
+    "${PYRRHIC_ROOT}/src/game/scus_97399_bench.cpp"
+    "${PYRRHIC_ROOT}/src/runtime/mini_runtime.cpp"
+    "${PYRRHIC_ROOT}/src/runtime/report.cpp"
+    "${PYRRHIC_ROOT}/src/runtime/snapshot.cpp"
+    "${PYRRHIC_ROOT}/src/runtime/lean_memory.cpp"
+    $<$<BOOL:${PYRRHIC_COUNT_INSNS}>:${PYRRHIC_ROOT}/src/runtime/insn_count.cpp>
+    $<TARGET_OBJECTS:pyrrhic_recomp>
+)
+target_include_directories(pyrrhic_bench_pc PRIVATE
+    "${PYRRHIC_ROOT}/src" "${PYRRHIC_ROOT}/bench"
+    $<TARGET_PROPERTY:ps2_runtime,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_definitions(pyrrhic_bench_pc PRIVATE
+    $<TARGET_PROPERTY:ps2_runtime,INTERFACE_COMPILE_DEFINITIONS>)
