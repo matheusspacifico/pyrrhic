@@ -13,10 +13,10 @@ cmake -S "$ROOT/src/platform/pc" -B "$BUILD" -G Ninja \
     "${REUSE[@]}" "$@"
 
 START=$(date +%s)
-cmake --build "$BUILD" -j"$JOBS" 2>&1 | tee "$BUILD/build.log" | grep -E '^\[[0-9]+/[0-9]+\]|error|Error|FAILED|warning: unused' | \
+cmake --build "$BUILD" -j"$JOBS" ${TARGET:+--target "$TARGET"} 2>&1 | tee "$BUILD/build.log" | grep -E '^\[[0-9]+/[0-9]+\]|error|Error|FAILED|warning: unused' | \
     awk 'NR % 50 == 1 || /rror|FAILED/' || true
 STATUS=${PIPESTATUS[0]}
 END=$(date +%s)
 echo "build: exit $STATUS, $((END - START)) s wall, $JOBS jobs" | tee -a "$BUILD/build.log"
-[ "$STATUS" -eq 0 ] && ls -l "$BUILD/pyrrhic_pc"
+[ "$STATUS" -eq 0 ] && ls -l "$BUILD/${TARGET:-pyrrhic_pc}"
 exit "$STATUS"
