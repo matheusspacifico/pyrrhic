@@ -13,9 +13,9 @@ Each milestone has exit criteria that can be checked by running something.
 
 Goal: the game's ELF recompiles and boots on PC with stock PS2Recomp.
 
-1. Build PS2Recomp host tools on WSL; `ps2x_tests` passes.
-2. `scripts/extract-elf.sh`: pull `SCUS_973.99` and `SYSTEM.CNF` from the user's image into
-   `generated/disc/` (file name per PS2 convention - UNVERIFIED until extracted).
+1. ~~Build PS2Recomp host tools on WSL; `ps2x_tests` passes.~~ done (`scripts/build-ps2recomp.sh`)
+2. ~~`scripts/extract-elf.sh`: pull `SCUS_973.99` and `SYSTEM.CNF` from the user's image into
+   `generated/disc/`.~~ done
 3. Ghidra: import ELF, run `ExportPS2Functions.java` -> `generated/config/*.toml` + `.csv`.
 4. `ps2_recomp` with output set to `generated/recomp/`; record function count, output size,
    warnings in `docs/M1-NOTES.md` (numbers only, no code).
@@ -23,7 +23,7 @@ Goal: the game's ELF recompiles and boots on PC with stock PS2Recomp.
    links `ps2_runtime` without touching the submodule.
 
 Exit criteria:
-- [ ] `ps2x_tests` passes locally.
+- [x] `ps2x_tests` passes locally (523/523, 2026-11-29).
 - [ ] Recompiler finishes with zero fatal errors; stats recorded.
 - [ ] Generated code compiles and links on PC.
 - [ ] Runner reaches the game's main loop (first vsync wait / first GS frame submitted), even

@@ -29,7 +29,8 @@ Read first: `docs/ROADMAP.md` (current milestone), `docs/ARCHITECTURE.md`, `docs
    box art, logos, screenshots, fonts, music or extracted assets. Log sources in
    `assets-original/README.md`.
 7. **Commits:** commit finished work that is clearly safe to commit, as one-line
-   conventional commits (`type(scope): summary`, no body, no trailers). Never push unless asked.
+   conventional commits (`type(scope): summary`, no body; the Co-Authored-By trailer is fine).
+   Never push unless asked.
 8. Don't state unverified facts as fact in docs; mark them `ASSUMPTION` or `UNVERIFIED`.
 9. Don't run PS2Recomp/Ghidra on the game unless the current task says so.
 
@@ -38,6 +39,7 @@ Read first: `docs/ROADMAP.md` (current milestone), `docs/ARCHITECTURE.md`, `docs
 - WSL2 Ubuntu on Windows 11. Repo at `~/gow3ds` (keep it on the Linux filesystem, not `/mnt/`).
 - devkitPro at `/opt/devkitpro` (`DEVKITPRO`, `DEVKITARM` set), devkitARM GCC 16.1, 3ds-dev
   (libctru, citro3d, citro2d, picasso, tex3ds, smdhtool, 3dslink).
+- Ghidra 12.2 at `~/tools/ghidra` (Java 25). Stock Ghidra has no R5900 language; see docs/M1-NOTES.md.
 - Hardware: Old 3DS XL + Luma3DS (Homebrew Launcher, 3dslink, Rosalina GDB stub). No New 3DS
   hardware: Azahar (Windows) is for functional New 3DS testing only, not for timing.
 - The 3DS CPU is ARM11 (ARMv6K, VFPv2): **no NEON, no Thumb-2**. Do not assume the
@@ -50,10 +52,8 @@ scripts/setup.sh                         # once per clone: hook, submodule, dirs
 scripts/check-no-game-data.sh [--all]    # game-data guard
 scripts/deploy-3dslink.sh [file] [ip]    # send .3dsx to the 3DS (HBL netloader, press Y)
 
-# PS2Recomp host tools (M1; needs cmake, a C++20 compiler, ffmpeg + X11/GL dev packages)
-cmake -S tools/PS2Recomp -B build/ps2recomp -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_CXX_FLAGS=-msse4.1 -DPS2X_BUILD_STUDIO=OFF
-cmake --build build/ps2recomp -j"$(nproc)"
+scripts/build-ps2recomp.sh [--test]      # PS2Recomp host tools -> build/ps2recomp (523 tests)
+scripts/extract-elf.sh [image.iso]       # user's disc -> generated/disc/SCUS_973.99
 ```
 
 The 3DS build (Makefile/CMake) does not exist yet - it is created in M2. Update this section
