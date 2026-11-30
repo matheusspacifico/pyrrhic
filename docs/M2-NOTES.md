@@ -466,3 +466,32 @@ inline, of which the write-mask blend with a constant mask is 9% of the total), 
   checked memory access, 7 to 10 ARM instructions for a plain integer instruction), which
   is what a generator of our own would address; so would the instruction-cache stalls,
   through smaller code.
+
+### Device run of the lean vector builds (Old 3DS XL, 2026-11-30)
+
+One run each, counter builds, 40 frames, checksum matches the PC run in both.
+
+| | Z (section 10) | Z + lean vector | E (section 10) | E + lean vector |
+|---|---|---|---|---|
+| Logic ms per frame (best / worst) | 89.20 | 67.63 (66.55 / 74.06) | 68.92 | **46.54** (41.98 / 50.58) |
+| M guest instructions per second | 4.18 | 5.52 | 5.41 | **8.01** |
+| vs control | 1.00 | 1.32 | 1.29 | **1.92** |
+| CPU cycles per frame | 23.9 M | 18.1 M | 18.4 M | 12.5 M |
+| ARM instructions per frame | 9.36 M | 6.13 M | 7.17 M | 4.20 M |
+| per guest instruction | 25.1 | 16.4 | 19.2 | 11.3 |
+| cycles per ARM instruction | 2.55 | 2.95 | 2.57 | 2.97 |
+| Fetch-stall cycles | 7.51 M (31%) | 7.21 M (40%) | 6.37 M (35%) | 5.16 M (41%) |
+| Data-dependency stall cycles | 4.03 M | 2.93 M | 2.91 M | 2.20 M |
+| Instruction cache misses | 202,925 | 192,785 | 176,135 | 129,224 |
+
+- The emulator predicted the instruction counts within 1.5% (16.2 and 11.2).
+- **1.92x against the 2.8x target**: 46.5 ms where 15 fps needs 31.8 (8.5 M cycles). The
+  time landed near the pessimistic end of the estimate: cycles per instruction rose from
+  2.6 to 3.0, because the removed routine ran at about 1.8 cycles per instruction and
+  carried few of the fetch stalls.
+- Fetch stalls are now 41% of the time (5.2 M cycles, 19 ms per frame). Outside them the
+  code runs at 1.75 cycles per instruction.
+- Still missing: 4.0 M cycles per frame. One call per VU0 operation (about 1.0 M fewer
+  instructions) is worth 2 to 3 M (ESTIMATE: 35 to 40 ms). 15 fps therefore also needs
+  the fetch stalls to come down, which means less and denser code on the hot path, not
+  only fewer helper instructions.
