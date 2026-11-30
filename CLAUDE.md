@@ -9,8 +9,10 @@ supply their own disc image.
 game at 4.18 M guest instructions/s, 89 ms of logic per front-end frame against a 25 ms
 threshold; the New 3DS estimate fails too). M3+ is on hold. Measured afterwards: gameplay
 frames cost about the same as menu frames (0.46 M instructions, M2-NOTES.md section 8), so
-15 fps on Old 3DS needs about 2.8x. Next step is the owner's call (stop, or prototype the
-speed-up ideas of section 7 against the same benchmark).
+15 fps on Old 3DS needs about 2.8x. A prototype of the section 7 ideas reached 1.29x
+(M2-NOTES.md section 9, DECISIONS.md #34), so that target is not reachable this way. Next
+step is the owner's call (stop, measure the cause with the ARM11 performance counters, or
+write a code generator of our own).
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
@@ -73,6 +75,8 @@ scripts/measure-arm-size.sh <name> <flags>   # generated code -> ARM11 objects, 
 scripts/instrument-recomp.sh             # -> generated/recomp-trim-count (instruction counters)
 scripts/analyze-insn-counts.py [file]    # per-function guest instructions per frame (local output)
 scripts/build-3ds.sh [-D...]             # 3DS benchmark -> build/3ds/pyrrhic-bench.3dsx
+scripts/optimize-recomp.py --list <csv> [--steps entry,pc,calls,memory,locals] [--stack-base] [--optimize O2]
+                                         # rewrite the hot functions -> generated/recomp-opt (M2-NOTES.md section 9)
 scripts/deploy-3dslink.sh [-s] build/3ds/pyrrhic-bench.3dsx <ip>   # be explicit: build/ holds several .3dsx
 ```
 

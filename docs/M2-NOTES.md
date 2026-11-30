@@ -276,3 +276,63 @@ elapsed fields, so probably; UNVERIFIED) and that rendering, audio and I/O fit i
 The no-go of DECISIONS #32 was measured against 25 ms and stands as recorded; a different
 target is a new decision.
 
+
+## 9. Speed-up prototype against the 15 fps target (2026-11-30)
+
+Question: can the ideas of section 7 give the 2.8x of section 8? Prototype, outside the
+submodule: `scripts/optimize-recomp.py` rewrites the 331 functions the replay executes
+(list from `analyze-insn-counts.py --csv`) into `generated/recomp-opt`, as files that sort
+first so they are contiguous in the image; helpers in `src/runtime/fast_regs.h`,
+`fast_memory*`. Steps, switchable:
+
+- `pc`: no per-instruction `pc` store and no delay-slot flags; `pc` is written only before
+  a yield, a return, a break or a trap.
+- `calls`: a `jal` to a known function calls it through a 4-argument helper instead of the
+  dispatcher (targets the benchmark rebinds keep the dispatcher).
+- `entry`: the resume `switch` is skipped when the function is entered at its start.
+- `memory`: RAM accesses inlined, the special-address path out of line; with
+  `--stack-base`, accesses relative to the guest stack pointer are masked and unchecked
+  (ASSUMPTION: the stack is always in main RAM; held for this replay).
+- `locals`: guest registers (low 64 bits) in host locals, loaded at first use and written
+  back at calls, returns and yields; validity and dirtiness carried across labels by a
+  small dataflow pass.
+
+255 of the 331 functions are rewritten. 76 are left as they were (72 branch into a delay
+slot and test `pc` mid-function); they run 6% of the logic instructions. Every variant
+gives 14,921,021 instructions and checksum `991703f91a32655f` on PC and the same checksum
+on the device. Synthetic loops are unchanged in every run (23.8 / 24.6 / 9.7 / 8.8).
+
+Old 3DS XL, one run each, 40 replayed frames, same build of the handwritten code:
+
+| Variant | Steps | ms per frame (best / worst) | M insn/s | vs control |
+|---|---|---|---|---|
+| Z | none, original layout (control) | 89.04 (87.89 / 95.70) | 4.19 | 1.00 |
+| A | none, hot functions contiguous | 86.03 (84.28 / 92.56) | 4.34 | 1.03 |
+| B | entry, pc, calls | 75.24 (74.02 / 81.33) | 4.96 | 1.18 |
+| C | B + memory, stack base | 71.21 (69.92 / 77.04) | 5.24 | 1.25 |
+| D | C + locals | 71.79 (69.72 / 76.23) | 5.20 | 1.24 |
+| E | D, hot functions at `-O2` | 68.92 (65.94 / 72.95) | 5.41 | 1.29 |
+| target | 15 fps (section 8) | 31.8 | 11.5 | 2.8 |
+
+- The control repeats section 6 (89.16 ms) within 0.2%.
+- **Best result 1.29x. The 2.8x target is not reached, and not approached.**
+- Placing the hot code together is worth 3%: the layout in the image is not the problem.
+- Dropping `pc` stores, the dispatcher and the entry switch is the largest single step
+  (14%). Leaner memory access adds 6%.
+- Host locals add nothing at `-Os` (D vs C). The ARM11 has about six free callee-saved
+  registers and each 64-bit guest register takes two, so GCC spills the locals and the
+  write-backs replace the stores they save. Hot-set `.text`: 1.20 MB unchanged, 1.06 MB
+  for B, 1.14 MB for D, 1.41 MB for E.
+- E is the fastest with the largest code, so time does not simply follow code bytes.
+  An estimate of ARM bytes executed per guest instruction (line tables weighted by the
+  per-instruction counts, inline code only) ranked the variants A 36, B 30, C 30, D 33,
+  E 45: right for A to C, wrong for E.
+- By the same estimate memory accesses are about half of the executed bytes (11% of
+  instructions are `lw` at about 43 bytes each) and VU0 operations cost 150-200 bytes each.
+- What limits the game code on the device (instruction cache, data cache, TLB or plain
+  instruction count) is still an ASSUMPTION; the ARM11 performance counters were not read.
+
+Not tried: unchecked access for every RAM address (fails on PC: some hot functions touch
+hardware registers; it would need a per-site list), skipping upper-half stores of
+registers that are dead by the calling convention (changes the register checksum),
+a recompiler back end that types values as 32-bit and allocates host registers itself.
