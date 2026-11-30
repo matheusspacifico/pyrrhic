@@ -18,6 +18,7 @@
 #include "ps2_runtime_macros.h"
 #include "runtime/ee_scheduler.h"
 #include "runtime/ps2_memory.h"
+#include "runtime/snapshot.h"
 
 #include <atomic>
 #include <chrono>
@@ -295,6 +296,46 @@ namespace
         }
     }
 
+    // Benchmark support (docs/M2-NOTES.md): PYRRHIC_SNAPSHOT_FRAME=N writes the guest state
+    // at the start of the N-th end-of-frame routine to PYRRHIC_SNAPSHOT_PATH (default
+    // frame.pyrsnap in the working directory). The interrupt handlers the game registered
+    // are part of it, so the two kernel "add interrupt handler" wrappers are watched:
+    // (cause, handler, next, argument); the second variant is the one that passes an argument.
+    constexpr uint32_t kAddIntcHandlerAddresses[2] = {0x00293900u, 0x00293910u};
+    PS2Runtime::RecompiledFunction g_originalAddIntcHandler[2] = {};
+    pyrrhic::SnapshotIrqHandler g_irqHandlers[pyrrhic::kSnapshotMaxIrqHandlers] = {};
+    uint32_t g_irqHandlerCount = 0u;
+    uint32_t g_snapshotFrame = 0u;
+
+    template <int Index>
+    void watchedAddIntcHandler(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        if (g_irqHandlerCount < pyrrhic::kSnapshotMaxIrqHandlers)
+        {
+            g_irqHandlers[g_irqHandlerCount++] = {getRegU32(ctx, 4), getRegU32(ctx, 5),
+                                                  Index == 1 ? getRegU32(ctx, 7) : 0u, getRegU32(ctx, 28)};
+        }
+        g_originalAddIntcHandler[Index](rdram, ctx, runtime);
+    }
+
+    void maybeWriteSnapshot(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        static uint32_t frame = 0u;
+        if (++frame != g_snapshotFrame)
+        {
+            return;
+        }
+        const char *path = std::getenv("PYRRHIC_SNAPSHOT_PATH");
+        if (path == nullptr || path[0] == '\0')
+        {
+            path = "frame.pyrsnap";
+        }
+        const bool ok = pyrrhic::writeSnapshot(path, rdram, runtime->memory().getScratchpad(), *ctx,
+                                               g_irqHandlers, g_irqHandlerCount, frame);
+        std::cerr << "[pyrrhic:snapshot] frame " << frame << (ok ? " written to " : " NOT written to ") << path
+                  << " (" << g_irqHandlerCount << " interrupt handlers)" << std::endl;
+    }
+
     template <int Index>
     void drawWait(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
@@ -316,6 +357,10 @@ namespace
                 runtime->eeScheduler().dispatchIrq(false, kIntcCauseGs);
                 ++g_drawWaitRaised[Index];
             }
+        }
+        if (Index == 1 && g_snapshotFrame != 0u)
+        {
+            maybeWriteSnapshot(rdram, ctx, runtime);
         }
         if (Index == 1 && pyrrhic::countedFrameBoundary != nullptr)
         {
@@ -381,6 +426,21 @@ namespace
         }
 
         pyrrhic::game::installScus97399FileService(runtime);
+
+        if (const char *frame = std::getenv("PYRRHIC_SNAPSHOT_FRAME"))
+        {
+            g_snapshotFrame = static_cast<uint32_t>(std::strtoul(frame, nullptr, 10));
+            static constexpr PS2Runtime::RecompiledFunction kWatched[2] = {
+                watchedAddIntcHandler<0>, watchedAddIntcHandler<1>};
+            for (int i = 0; i < 2; ++i)
+            {
+                g_originalAddIntcHandler[i] = runtime.lookupFunction(kAddIntcHandlerAddresses[i]);
+                if (g_originalAddIntcHandler[i] != nullptr)
+                {
+                    runtime.replaceFunction(kAddIntcHandlerAddresses[i], kWatched[i]);
+                }
+            }
+        }
 
         g_traceFrames = std::getenv("PYRRHIC_TRACE_FRAMES") != nullptr;
         if (std::getenv("PYRRHIC_PROFILE") != nullptr)
