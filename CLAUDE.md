@@ -5,9 +5,10 @@ recompilation with [PS2Recomp](tools/PS2Recomp). Game logic is recompiled MIPS -
 hardware (GS/VU1, SPU2, IOP, pad) is replaced by 3DS-native code. Public GPL-3.0 repo; users
 supply their own disc image.
 
-**Current milestone: M1** (PC recompilation pipeline; the PC runner builds and boots to a
-start-up frame; next step is the IOP file-request blocker in `docs/M1-NOTES.md`). Update this
-line when the milestone or next step changes.
+**Current milestone: M1, exit criteria met** (the PC runner boots into the game's main loop
+with a native file service; next step is starting M2, or the M1 stretch goal: check what is
+drawn and why the PC build is slow, see `docs/M1-NOTES.md`). Update this line when the
+milestone or next step changes.
 
 Docs - read only what the task needs:
 - `docs/ROADMAP.md` - milestones and exit criteria
@@ -66,7 +67,10 @@ scripts/run-pc.sh [seconds]              # boot it against generated/disc, summa
 
 Trimmed variant: `ps2_recomp generated/config-trim/gow.toml`, then
 `BUILD_DIR=build/pc-trim scripts/build-pc.sh -DPYRRHIC_RECOMP_DIR=$PWD/generated/recomp-trim`.
-`PYRRHIC_TRACE_RPC=1` prints the game's SIF RPC binds/calls; boot logs are game-derived.
+Diagnostics (environment variables, boot logs are game-derived): `PYRRHIC_TRACE_RPC=1` SIF
+RPC binds/calls, `PYRRHIC_TRACE_FILES=1` file opens and module commands,
+`PYRRHIC_TRACE_FRAMES=1` frame pacing, `PYRRHIC_PROFILE=1` guest program-counter samples,
+`PYRRHIC_PREFER_ARCHIVE=0|1` take repeated files from that archive.
 
 There is no 3DS build yet (created in M2); add it here when it exists.
 

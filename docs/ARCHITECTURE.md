@@ -88,8 +88,14 @@ rasterising GS primitives on the CPU, intercept as high as possible:
 4. **EE threading model.** Upstream runs the game on a host thread and uses a C++ exception
    (`EeDispatcherTransfer`) to return to the dispatcher. 3DS threads are cooperative within a
    core and exceptions are slow on ARM; may need fibers/longjmp.
-5. **IOP.** Which IRX modules does this game load, and can their RPC services be HLE'd
-   instead of interpreted? Known after M1.
+   Seen in M1: a generated function can also return early at a scheduler checkpoint and be
+   resumed later, so host code that calls a guest function cannot assume it has finished
+   when the call returns (overrides only tail-call for that reason).
+5. **IOP.** PARTLY ANSWERED (M1-NOTES.md, DECISIONS.md #23-27): the game loads 9 modules.
+   Its own file module is replaced natively on the EE side, so files need no IOP at all.
+   Still open: sound (the sound driver plus the game module's bank/stream commands), pads
+   and memory cards (the original controller-bus module does not work on the interpreter).
+   If those are also done natively, the 3DS build may not need an IOP interpreter.
 6. **VU0 macro ops / FPU semantics.** PS2 floats are not IEEE (no NaN/Inf, clamping).
    Upstream emulates this; cost on VFPv2 unknown.
 7. **Indirect calls.** `lookupFunction` cost per `jalr` on ARM11 (hash vs. direct table).

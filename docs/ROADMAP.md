@@ -1,7 +1,7 @@
 # Roadmap
 
 Each milestone has exit criteria that can be checked by running something.
-**Current milestone: M1.**
+**Current milestone: M1 (exit criteria met 2026-11-30; M2 not started).**
 
 ## M0 - Toolchain  ✅ done
 
@@ -12,23 +12,22 @@ devkitPro toolchain builds a `.3dsx`; repo, submodule, docs and game-data guard 
 Goal: the game's ELF recompiles and boots on PC with stock PS2Recomp.
 
 Done: host tools build, ELF extraction, Ghidra export, function-map fixes, recompilation,
-PC runner (`src/platform/pc/`), first boot (scripts in CLAUDE.md, results in
-`docs/M1-NOTES.md`).
-
-Open: the game's file requests to its own IOP module are not answered by the stock IOP
-layer, so boot stops before the main loop (M1-NOTES.md, blocker 7). Needs a decision: fix in
-the PS2Recomp fork or implement the file service natively (same question as M3).
+PC runner (`src/platform/pc/`), boot into the game's main loop with a native file service
+(scripts in CLAUDE.md, results in `docs/M1-NOTES.md`).
 
 Exit criteria:
 - [x] `ps2x_tests` passes locally (523/523, 2026-11-29).
 - [x] Recompiler finishes with zero fatal errors; stats recorded (docs/M1-NOTES.md).
 - [x] Generated code compiles and links on PC (606 s, 132 MB; 421 s, 75 MB with trimmed labels).
-- [ ] Runner reaches the game's main loop (first vsync wait / first GS frame submitted), even
-      if nothing is drawn correctly. PARTIAL: a start-up frame is submitted and presented,
-      but the main loop is not reached (blocked on file I/O through the IOP).
-- [x] List of unimplemented syscalls/stubs/IRX modules hit during boot is written down
-      (up to the point the boot stops).
-- [ ] `scripts/check-no-game-data.sh --all` is clean.
+- [x] Runner reaches the game's main loop (first vsync wait / first GS frame submitted), even
+      if nothing is drawn correctly. Met 2026-11-30: one frame routine pass per guest field,
+      display lists every frame, four archive files loaded. What is drawn was not inspected.
+- [x] List of unimplemented syscalls/stubs/IRX modules hit during boot is written down.
+- [x] `scripts/check-no-game-data.sh --all` is clean.
+
+Open ends carried forward (M1-NOTES.md): look at what is actually drawn (stretch goal
+below); PC speed; no sound, pads or memory cards yet; two runtime gaps worked around in
+overrides.
 
 Stretch: title screen or first in-game frame visible on PC.
 
@@ -60,6 +59,7 @@ Exit criteria:
 
 - [ ] Game files read from SD (`sdmc:/3ds/<app>/...`) through the CDVD/file HAL.
 - [ ] Decision made: run original IRX on `ps2xIOP`'s interpreter vs. HLE the game's RPC services.
+      Files: decided, native (DECISIONS.md #23). Open for sound, pads and memory cards.
 - [ ] Boot proceeds past all module loads and the first file reads on 3DS, logged over 3dslink.
 - [ ] Memory card save/load round-trips to SD.
 
