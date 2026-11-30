@@ -22,6 +22,7 @@ if [ "$ALL" = 1 ]; then
     # Dual-layer images carry a second ISO 9660 volume after the first one, which 7z does not
     # see. Its sector numbers are relative to where that volume starts (first volume size - 16).
     python3 - "$IMAGE" "$OUT" <<'PY'
+import re
 import sys
 image, out = sys.argv[1], sys.argv[2]
 SECTOR = 2048
@@ -44,6 +45,10 @@ with open(image, "rb") as f:
         size = int.from_bytes(directory[pos + 10:pos + 14], "little")
         pos += length
         if flags & 2 or not name.strip("\x00\x01"):
+            continue
+        # The name comes from the image: only accept a plain file name.
+        if not re.fullmatch(r"[A-Za-z0-9_.\-]+", name) or name in (".", ".."):
+            print(f"second layer: skipping entry with unexpected name {name!r}")
             continue
         print(f"second layer: {name} ({size} bytes)")
         f.seek((start + lba) * SECTOR)
