@@ -59,7 +59,7 @@ file buffers. Measured on the device in section 6.
 
 ## 2. Scalar 128-bit registers
 
-- `src/simd/scalar128.h`: plain-struct `__m128i` / `__m128` and the 63 intrinsics that the
+- `src/simd/scalar128.h`: plain-struct `__m128i` / `__m128` and the 88 intrinsics that the
   runtime headers and the recompiler output use, with x86 semantics (lane order,
   saturating shifts, out-of-range float-to-int, NaN handling of min/max).
 - **No fork needed for it.** The runtime headers include `"sse2neon.h"` when
