@@ -519,3 +519,27 @@ transfers are untouched). F = E + lean vector + `vu0`.
   accounting, counters and stop checks).
 - ESTIMATE for the device: 38 to 42 ms per frame (E + lean vector measured 46.5; target
   31.8). `build/3ds-variants/Fperf.3dsx` is built for the run.
+
+Device run of F (Old 3DS XL, 2026-11-30, one run, counter build, checksum matches):
+
+| | E + lean vector | F |
+|---|---|---|
+| Logic ms per frame (best / worst) | 46.54 | **39.79** (36.89 / 44.30) |
+| M guest instructions per second | 8.01 | **9.37** |
+| vs control | 1.92 | **2.24** |
+| CPU cycles per frame | 12.5 M | 10.65 M |
+| ARM instructions per guest instruction | 11.3 | 9.26 (emulated 9.05) |
+| cycles per ARM instruction | 2.97 | 3.08 |
+| Fetch-stall cycles | 5.16 M (41%) | 4.79 M (45%) |
+| Data-dependency stall cycles | 2.20 M | 1.40 M |
+| Instruction cache misses | 129,224 | 128,209 |
+| Branches / mispredicted | 350,472 / 25,459 | 246,995 / 4,472 |
+
+- Inside the estimate (38 to 42 ms). **2.24x against the 2.8x target; 15 fps needs a
+  further 1.25x** (2.15 M of the 10.65 M cycles).
+- The instruction count named in section 10 is reached (9.3) and the target is not, as
+  #37 expected: the instruction-cache misses did not move (128 K per frame) and their
+  stalls are now 45% of the time. Outside them the code runs at 1.7 cycles per instruction.
+- What is left to gain from instruction count alone is small (the direct-call wrapper is
+  about 0.4 per guest instruction). The remaining gap is mostly a question of where the
+  128 K misses per frame come from.

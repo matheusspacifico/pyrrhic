@@ -18,10 +18,11 @@ Breakdown on PC (section 11, #36): half of the 25 is the VU0 vector float check
 checksum unchanged. On the device (#37): 46.5 ms per frame on E with it, 1.92x, 8.01 M
 guest instructions/s; 15 fps needs 31.8 ms, a further 1.46x. Fetch stalls are now 41% of
 the time. Variant F (#38: E + lean vector + one call per VU0 operation, step `vu0`)
-is at 9.05 ARM instructions per guest instruction in the emulator, checksum unchanged;
-device estimate 38 to 42 ms. Next step: the owner runs `build/3ds-variants/Fperf.3dsx`;
-after that the direct-call wrapper and the fetch stalls (smaller hot code), or a code
-generator of our own.
+measured 39.8 ms per frame on the device (#39): 2.24x, 9.37 M guest instructions/s, 9.3
+ARM instructions per guest instruction; 15 fps needs a further 1.25x. Instruction-cache
+misses did not move (128 K per frame, 45% of the time in fetch stalls). Next step is the
+owner's call: find which code takes the misses (a cache model on the emulator trace),
+then shrink or regroup the hot path, or a code generator of our own.
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
