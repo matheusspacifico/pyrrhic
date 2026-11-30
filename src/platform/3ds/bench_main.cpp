@@ -15,9 +15,16 @@ extern "C" char __start__[];
 extern "C" char __bss_start__[];
 extern "C" char __bss_end__[];
 
+#ifndef PYRRHIC_BENCH_LABEL
+#define PYRRHIC_BENCH_LABEL ""
+#endif
+
 namespace
 {
     using pyrrhic::reportf;
+
+    constexpr char kLabel[] = PYRRHIC_BENCH_LABEL;
+    constexpr char kReportPath[] = "sdmc:/pyrrhic-bench" PYRRHIC_BENCH_LABEL ".txt";
 
     void reportMemory(const char *label)
     {
@@ -78,12 +85,16 @@ int main(int argc, char **argv)
     const bool haveRomfs = R_SUCCEEDED(romfsInit());
     hidScanInput();
     const bool linked = (hidKeysHeld() & KEY_L) != 0u && link3dsStdio() >= 0;
-    std::FILE *log = std::fopen("sdmc:/pyrrhic-bench.txt", "w");
+    std::FILE *log = std::fopen(kReportPath, "w");
     pyrrhic::setReportFile(log);
 
     bool isNew3ds = false;
     APT_CheckNew3DS(&isNew3ds);
     reportf("Pyrrhic logic benchmark (3DS)\n");
+    if (kLabel[0] != '\0')
+    {
+        reportf(" variant %s\n", kLabel);
+    }
     reportf(" %s 3DS, built %s %s\n", isNew3ds ? "New" : "Old", __DATE__, __TIME__);
     reportf(" image %.2f MB + bss %.2f MB\n", (__bss_start__ - __start__) / 1048576.0,
             (__bss_end__ - __bss_start__) / 1048576.0);
@@ -120,7 +131,7 @@ int main(int argc, char **argv)
         std::fclose(log);
         pyrrhic::setReportFile(nullptr);
     }
-    std::printf("START: exit. Report also in\nsdmc:/pyrrhic-bench.txt\n");
+    std::printf("START: exit. Report also in\n%s\n", kReportPath);
 
     while (aptMainLoop())
     {

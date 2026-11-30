@@ -17,6 +17,7 @@ set(PYRRHIC_BENCH_FRAMES 40 CACHE STRING "Frames to replay")
 set(PYRRHIC_BENCH_INSTRUCTIONS 0 CACHE STRING
     "Guest instructions the PC counting build reports for the same replay (0 = unknown)")
 set(PYRRHIC_BENCH_CHECKSUM 0 CACHE STRING "State checksum the PC build reports for the same replay (0 = unknown)")
+set(PYRRHIC_BENCH_LABEL "" CACHE STRING "Variant name shown in the report and appended to its file name")
 
 if(EXISTS "${PYRRHIC_RECOMP_DIR}/register_functions.cpp")
     option(PYRRHIC_WITH_GAME "Link the recompiled game and build the frame replay" ON)
@@ -77,6 +78,7 @@ add_executable(pyrrhic-bench ${PYRRHIC_BENCH_SOURCES})
 target_include_directories(pyrrhic-bench PRIVATE "${PYRRHIC_ROOT}/bench" ${PYRRHIC_RUNTIME_INCLUDES})
 target_compile_options(pyrrhic-bench PRIVATE -O2 -Wall -Wdouble-promotion)
 target_link_options(pyrrhic-bench PRIVATE -Wl,-Map=pyrrhic-bench.map)
+target_compile_definitions(pyrrhic-bench PRIVATE "PYRRHIC_BENCH_LABEL=\"${PYRRHIC_BENCH_LABEL}\"")
 if(PYRRHIC_WITH_GAME)
     target_compile_definitions(pyrrhic-bench PRIVATE
         PYRRHIC_WITH_GAME=1
