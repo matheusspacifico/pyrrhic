@@ -17,9 +17,11 @@ Breakdown on PC (section 11, #36): half of the 25 is the VU0 vector float check
 (`ps2_vfinish`); replacing it (`-DPYRRHIC_LEAN_VECTOR=ON`) gives 16.2, and 11.2 on variant E,
 checksum unchanged. On the device (#37): 46.5 ms per frame on E with it, 1.92x, 8.01 M
 guest instructions/s; 15 fps needs 31.8 ms, a further 1.46x. Fetch stalls are now 41% of
-the time. Next step is the owner's call: one call per VU0 operation in
-`optimize-recomp.py` (estimate 35 to 40 ms), then smaller hot code against the fetch
-stalls, or a code generator of our own.
+the time. Variant F (#38: E + lean vector + one call per VU0 operation, step `vu0`)
+is at 9.05 ARM instructions per guest instruction in the emulator, checksum unchanged;
+device estimate 38 to 42 ms. Next step: the owner runs `build/3ds-variants/Fperf.3dsx`;
+after that the direct-call wrapper and the fetch stalls (smaller hot code), or a code
+generator of our own.
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
@@ -82,7 +84,7 @@ scripts/measure-arm-size.sh <name> <flags>   # generated code -> ARM11 objects, 
 scripts/instrument-recomp.sh             # -> generated/recomp-trim-count (instruction counters)
 scripts/analyze-insn-counts.py [file]    # per-function guest instructions per frame (local output)
 scripts/build-3ds.sh [-D...]             # 3DS benchmark -> build/3ds/pyrrhic-bench.3dsx
-scripts/optimize-recomp.py --list <csv> [--steps entry,pc,calls,memory,locals] [--stack-base] [--optimize O2]
+scripts/optimize-recomp.py --list <csv> [--steps entry,pc,calls,memory,locals,vu0] [--stack-base] [--optimize O2]
                                          # rewrite the hot functions -> generated/recomp-opt (M2-NOTES.md section 9)
 ~/.venvs/armcount/bin/python scripts/count-arm-insns.py <elf> <snapshot> <frames> <counts.txt>
                                          # run the device ELF's replay in Unicorn, ARM instructions per address (~1 min)

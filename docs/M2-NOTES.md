@@ -495,3 +495,27 @@ One run each, counter builds, 40 frames, checksum matches the PC run in both.
   instructions) is worth 2 to 3 M (ESTIMATE: 35 to 40 ms). 15 fps therefore also needs
   the fetch stalls to come down, which means less and denser code on the hot path, not
   only fewer helper instructions.
+
+### One call per VU0 operation (variant F, PC, 2026-11-30)
+
+`scripts/optimize-recomp.py --steps ...,vu0` rewrites a VU0 add, subtract, multiply or
+multiply-add statement (operation, optional broadcast of one lane, optional accumulate,
+constant write mask) into one call of a routine in `src/runtime/lean_vector.h`, with the
+write mask and the broadcast lane as template constants. 424 statements in the hot files
+are rewritten, 6 keep the generated form (other shapes: max, min, move and the register
+transfers are untouched). F = E + lean vector + `vu0`.
+
+| Build | ARM instructions per guest instruction (emulated) | Checksum |
+|---|---|---|
+| E + lean vector | 11.2 | same |
+| F, routines as a loop at `-Os` | 9.95 | same |
+| F, routines unrolled, broadcast kept as a scalar | **9.05** | same |
+
+- A multiply-add is now 5 instructions inline and 88 in the routine (730 at the start),
+  a multiply by a broadcast lane 45.
+- What is left in F: VU0 1.9, integer 2.5, memory 2.5, 128-bit load/store 1.0, calls 0.6,
+  the rest 0.6. The largest out-of-line item is the direct-call wrapper
+  (`pyrDirectCallLeaves`, 10%, 48 instructions per call, 7,169 calls per frame: cycle
+  accounting, counters and stop checks).
+- ESTIMATE for the device: 38 to 42 ms per frame (E + lean vector measured 46.5; target
+  31.8). `build/3ds-variants/Fperf.3dsx` is built for the run.
