@@ -24,8 +24,7 @@ From `readelf` on the user's `SCUS_973.99` (SYSTEM.CNF confirms it is the boot f
 | Segments | one LOAD, flagged RWE; `.data` is flagged executable |
 
 Implications:
-- Code is small. Even at a 5-10x expansion, recompiled ARM code is roughly 8-17 MB
-  (ESTIMATE), which eases the Old 3DS memory worry in HARDWARE.md.
+- The ELF's code is small, but recompiled output is not (see Recompilation below).
 - Stripped: the Ghidra path is required; expect manual `handler@0xADDRESS` stub bindings for
   SDK functions.
 - Executable `.data` may just be a linker artefact, or may mean code in data / runtime
@@ -68,9 +67,8 @@ Findings:
 - The recompiler accepts the whole ELF with zero errors on the first try.
 - **Output is far larger than the code size suggests.** Every Ghidra code label became its
   own `entry_*` function that re-emits the tail of its parent function, so most code is
-  emitted several times, and each function carries resume-point dispatch. The earlier
-  8-17 MB ARM estimate is therefore void; binary size on 3DS is now a top risk again and
-  must be measured in M2. Likely levers: export fewer labels, dedupe entries, `-Os`,
+  emitted several times, and each function carries resume-point dispatch. Binary size on
+  3DS is a top risk and must be measured in M2. Likely levers: export fewer labels, dedupe entries, `-Os`,
   `--gc-sections`, disabling log/tracker macros.
 - 3,585 indirect-jump sites fall back to runtime dispatch; each is a potential
   correctness and performance hot spot.

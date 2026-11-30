@@ -5,22 +5,17 @@ Each milestone has exit criteria that can be checked by running something.
 
 ## M0 - Toolchain  ✅ done
 
-- [x] devkitPro + 3ds-dev installed; `simple_tri` builds to `.3dsx`.
-- [x] Repo initialised, PS2Recomp submodule added.
-- [x] Docs, layout, game-data guard (this scaffolding).
+devkitPro toolchain builds a `.3dsx`; repo, submodule, docs and game-data guard in place.
 
 ## M1 - PC recompilation pipeline  ⬅ current
 
 Goal: the game's ELF recompiles and boots on PC with stock PS2Recomp.
 
-1. ~~Build PS2Recomp host tools on WSL; `ps2x_tests` passes.~~ done (`scripts/build-ps2recomp.sh`)
-2. ~~`scripts/extract-elf.sh`: pull `SCUS_973.99` and `SYSTEM.CNF` from the user's image into
-   `generated/disc/`.~~ done
-3. ~~Ghidra: import ELF, run `ExportPS2Functions.java` -> `generated/config/*.toml` + `.csv`.~~
-   done (`scripts/ghidra-export.sh`)
-4. ~~`ps2_recomp` with output set to `generated/recomp/`; stats in `docs/M1-NOTES.md`.~~ done
-5. PC runner target (our CMake, in `src/platform/pc/`) that compiles `generated/recomp/` and
-   links `ps2_runtime` without touching the submodule.
+Done: host tools build, ELF extraction, Ghidra export, recompilation (scripts in CLAUDE.md,
+results in `docs/M1-NOTES.md`).
+
+Next: PC runner target (our CMake, in `src/platform/pc/`) that compiles `generated/recomp/`
+and links `ps2_runtime` without touching the submodule.
 
 Exit criteria:
 - [x] `ps2x_tests` passes locally (523/523, 2026-11-29).
@@ -55,7 +50,7 @@ Exit criteria:
       - **New 3DS only:** fails the above on Old 3DS, passes on the scaled estimate. Risky:
         development would continue without a device to verify on.
       - **No-go:** fails on both -> stop and write up.
-      (Thresholds are initial guesses; revise before measuring, not after.)
+      (Thresholds accepted in DECISIONS.md #17; revise before measuring, not after.)
 
 ## M3 - File I/O and IOP
 
@@ -96,10 +91,7 @@ FMV, full-game playthrough, performance passes, New 3DS extras, other regions.
 
 ## Side tasks
 
-- [x] Project name: **Pyrrhic**.
-- [x] Icon/banner artwork: originals in `assets-original/` (48x48 icon, 256x128 banner).
 - [ ] Wire icon/banner into the 3DS build (`smdhtool`, with the first Makefile in M2).
-- [x] Recompiler TOML/CSV: not committed (LEGAL.md).
 - [ ] Fork PS2Recomp for the 3DS platform work (start of M2); keep it rebased on upstream.
 - [ ] Verify third-party licenses pulled in via PS2Recomp.
 - [ ] CI: build handwritten code + run the game-data check.

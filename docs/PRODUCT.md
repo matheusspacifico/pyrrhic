@@ -13,7 +13,8 @@ game logic, statically recompiled, with presentation rebuilt for the handheld.
   executable, unmodified where possible.
 - **Presentation: demake.** Lower-poly or decimated geometry, simplified effects, reduced
   texture and screen resolution (400x240), rendered with citro3d on the PICA200.
-- **Distribution: source only.** Users build from their own disc image.
+- **Distribution: source only.** Users build from their own disc image; nothing derived from
+  the game leaves their machine through this project (docs/LEGAL.md).
 
 ## What "done" means
 
@@ -39,12 +40,3 @@ first combat encounter without a crash.
 - No stereoscopic 3D (may be revisited after first playable).
 - No online features, no DRM circumvention tooling, no disc-dumping tooling.
 - No official-looking branding: no Sony art, logos or the game's name as the app name.
-
-## Bring your own copy
-
-1. The user owns the PS2 game and dumps their own disc.
-2. The disc image goes in `game/` on their machine.
-3. Scripts extract the ELF and data locally, run the recompiler locally and build locally.
-4. Game data is converted locally and copied to the user's own SD card.
-
-Nothing derived from the game leaves the user's machine through this project.

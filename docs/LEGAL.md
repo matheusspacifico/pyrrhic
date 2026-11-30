@@ -5,12 +5,10 @@ Not legal advice; this is the project's working policy.
 ## Ownership
 
 - **Our code** (everything committed here outside `tools/PS2Recomp`) is licensed under
-  GPL-3.0. See `LICENSE`.
+  GPL-3.0-only. See `LICENSE`.
 - **God of War**, its executable code, assets, characters, music and trademarks belong to
   Sony Interactive Entertainment. Nothing in this repository licenses or grants any right
-  to them. The GPL covers only our code.
-- Not affiliated with or endorsed by Sony Interactive Entertainment. All trademarks belong
-  to their respective owners.
+  to them. Not affiliated with or endorsed by Sony.
 
 ## Why GPL-3.0
 
@@ -46,17 +44,16 @@ is a safety net, not a substitute for care.
 
 ## Recompiler config (TOML + function-map CSV)
 
-**Not committed** (decided 2026-11-29); kept in `generated/config/`. It holds function
-addresses and names for the user's ELF but no code. Some recompilation projects publish such
-files, but that is common practice, not a legal guarantee, so we stay conservative.
-Consequence: every user runs the Ghidra export themselves; scripts should make that one
-command. Revisit only with a concrete reason.
+**Not committed**; kept in `generated/config/`. It holds function addresses and names for the
+user's ELF but no code. Some recompilation projects publish such files, but that is common
+practice, not a legal guarantee, so we stay conservative. Consequence: every user runs the
+Ghidra export themselves (`scripts/ghidra-export.sh`).
 
 ## How users provide their own copy
 
 1. Own the PS2 game (NTSC-U, SCUS-97399) and dump the disc yourself.
-2. Place the image in `game/`. It is gitignored and is never uploaded anywhere by our scripts.
-3. Run the project's scripts: they extract, recompile and build locally.
+2. Place the image in `game/` (gitignored; never uploaded by our scripts).
+3. Run the project's scripts: they extract, recompile, convert and build locally.
 4. Copy the result to your own 3DS. Do not share it.
 
 ## CI

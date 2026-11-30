@@ -35,16 +35,16 @@ M2 question.
 
 ### 2. 128-bit EE registers on a 32-bit ARM
 `R5900Context` stores 32 GPRs as `__m128i` (✔). Most game code uses only the low 32/64 bits,
-but every access goes through SSE-style macros. PS2Recomp's ARM targets map these to NEON via
-sse2neon (✔); ARM11 has no NEON, so we need scalar code. 64-bit ops on ARMv6 cost two
-instructions plus carries; MMI ops become loops. Context is ~1 KB+ and will thrash the 3DS's
-small L1 cache if accessed carelessly.
+but every access goes through SSE-style macros, which PS2Recomp's ARM targets map to NEON
+(✔). We need scalar code (options: ARCHITECTURE.md open question 2). 64-bit ops on ARMv6 cost
+two instructions plus carries; MMI ops become loops. Context is ~1 KB+ and will thrash the
+3DS's small L1 cache if accessed carelessly.
 
 ### 3. VU1 microcode
 Games upload their own vertex programs to VU1 for transform, lighting, clipping and skinning.
 PS2Recomp interprets VU1 (✔ `ps2_vu1_*.cpp`) and its README states VU/GS performance is "very
-bad" even on PC. Interpreting it on ARM11 is out of the question. We must identify the game's
-microprograms and replace each with native code or PICA200 vertex shaders.
+bad" even on PC. Interpreting it on ARM11 is out of the question; replacement strategy is in
+ARCHITECTURE.md (rendering path).
 
 ### 4. GS fill rate and feature mismatch
 PS2 games lean on huge fill rate: multipass texturing, full-screen framebuffer effects,
@@ -59,7 +59,7 @@ Rough, UNVERIFIED budget against ~64 MB:
 | Item | Size |
 |---|---|
 | Guest RAM | 32 MB |
-| Recompiled code + runtime (`.text`) | unknown; MIPS->C++->ARM typically grows several-fold |
+| Recompiled code + runtime (`.text`) | unknown, top risk (M1-NOTES.md); measured in M2 |
 | IOP RAM (if emulated) | 2 MB |
 | Textures/vertex buffers in linear heap | several MB |
 | Audio buffers, file cache, stacks | few MB |
@@ -69,9 +69,9 @@ The Vita target reserves 96 MB of heap (✔) - more than the Old 3DS has in tota
 RAM or the binary; New 3DS has headroom.
 
 ### 6. IOP and file I/O
-The game talks to IRX modules on the IOP for disc, pad, sound and memory card. PS2Recomp runs
-the original IRX files on an R3000A interpreter (✔). That costs CPU and needs the IRX files
-from the user's disc. SD card I/O is slow for seeks; disc streaming assumptions may break.
+PS2Recomp runs the game's original IRX modules (disc, pad, sound, memory card) on an R3000A
+interpreter (✔). That costs CPU and needs the IRX files from the user's disc. SD card I/O is
+slow for seeks; disc streaming assumptions may break.
 
 ### 7. Audio
 SPU2 has 48 voices with ADSR and reverb; `ndsp` has 24 channels and no SPU2-style reverb.

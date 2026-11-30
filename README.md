@@ -46,7 +46,5 @@ Recompile/build steps will be documented here as the milestones land.
 
 ## License
 
-The code in this repository is licensed under the [GNU GPL v3.0](LICENSE). The license covers
-**only our code**. God of War, its code, assets, characters and trademarks belong to Sony
-Interactive Entertainment and are not licensed, included or distributed here.
-See [docs/LEGAL.md](docs/LEGAL.md).
+[GNU GPL v3.0](LICENSE), covering **only our code** - nothing of the game is licensed,
+included or distributed here. See [docs/LEGAL.md](docs/LEGAL.md).

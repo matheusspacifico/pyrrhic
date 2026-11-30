@@ -1,5 +1,4 @@
 # config/
 
-Recompiler configuration. For now only templates are committed here. The real TOML and
-the Ghidra CSV map are written to `generated/config/` (gitignored), because they are derived
-from the game ELF. Policy: not committed (docs/LEGAL.md).
+Recompiler config templates only. The real TOML and Ghidra CSV are derived from the game ELF
+and go to `generated/config/` (gitignored; see docs/LEGAL.md).

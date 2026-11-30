@@ -37,14 +37,10 @@ Per-game fixes go in "game overrides" registered by ELF name/entry/CRC.
 ### How the Vita / Android targets differ from PC
 
 - **Build:** runtime only (`PS2X_BUILD_RECOMP/ANALYZER/TEST/STUDIO=OFF`); recompilation is
-  always done on a PC. Vita uses the VitaSDK CMake toolchain (`vita/build.sh`), Android a
-  Gradle/NDK project that builds the runner as a shared library.
+  always done on a PC. ELF path is baked in with `PS2X_DEFAULT_BOOT_ELF` (no argv).
 - **SIMD:** ARM targets define `USE_SSE2NEON`; SSE intrinsics map to NEON.
-- **Host layer:** still raylib (a Vita fork over SDL2 + PVR GLES; stock raylib on Android).
-  The GS stays a CPU software renderer whose output is shown as a texture.
-- **No argv:** ELF path is baked in with `PS2X_DEFAULT_BOOT_ELF`.
-- **Vita specifics:** 96 MB newlib heap, no debug UI, audio `#ifdef`s, LTO workaround,
-  packaged `.vpk` with GL driver modules. **Android:** FFmpeg off by default, logcat redirect.
+- **Host layer:** still raylib; the GS stays a CPU software renderer shown as a texture.
+- **Memory:** Vita reserves a 96 MB newlib heap.
 - Platform code is `#ifdef PLATFORM_VITA` / `__ANDROID__` inside shared files, not a
   separate backend layer.
 
@@ -79,23 +75,21 @@ rasterising GS primitives on the CPU, intercept as high as possible:
 
 ## Open questions
 
-1. **Reuse vs. rewrite of `ps2xRuntime` on 3DS.** It hard-depends on raylib, `std::thread`,
-   `std::filesystem`, FFmpeg and SSE intrinsics. Options: (a) fork PS2Recomp and add a 3DS
-   platform + backend seams upstream-style, (b) keep the submodule pristine and compile a
-   subset of its sources with our own shims, (c) write a slim runtime against the same
-   headers. **Decided: (a) fork**, starting at M2;
-   see DECISIONS.md #14. M1 uses upstream unmodified.
+1. **Reuse vs. rewrite of `ps2xRuntime` on 3DS** - DECIDED (DECISIONS.md #15): fork
+   PS2Recomp and add a 3DS platform + backend seams, starting at M2. The runtime hard-depends
+   on raylib, `std::thread`, `std::filesystem`, FFmpeg and SSE intrinsics. M1 uses upstream
+   unmodified.
 2. **128-bit registers without NEON.** `R5900Context::r` is `__m128i[32]`, and the macros use
    ~135 SSE intrinsics. Options: a scalar `__m128i` shim header (drop-in, slow-ish), or change
    codegen so plain 32/64-bit ops touch only the low words (needs recompiler changes). M2
    measures the shim first.
-3. **Memory on Old 3DS.** 32 MB guest RAM + recompiled code + our heap must fit in ~64 MB.
-   Size of the recompiled ARM code is unknown until M2. Can guest RAM be trimmed? UNVERIFIED.
+3. **Memory on Old 3DS.** Budget in HARDWARE.md #5; size of the recompiled ARM code is unknown
+   until M2 (M1-NOTES.md). Can guest RAM be trimmed? UNVERIFIED.
 4. **EE threading model.** Upstream runs the game on a host thread and uses a C++ exception
    (`EeDispatcherTransfer`) to return to the dispatcher. 3DS threads are cooperative within a
    core and exceptions are slow on ARM; may need fibers/longjmp.
-5. **IOP.** Interpreting IRX modules costs CPU on a machine with none to spare. Which IRX
-   modules does this game load, and can their RPC services be HLE'd? Known after M1.
+5. **IOP.** Which IRX modules does this game load, and can their RPC services be HLE'd
+   instead of interpreted? Known after M1.
 6. **VU0 macro ops / FPU semantics.** PS2 floats are not IEEE (no NaN/Inf, clamping).
    Upstream emulates this; cost on VFPv2 unknown.
 7. **Indirect calls.** `lookupFunction` cost per `jalr` on ARM11 (hash vs. direct table).
