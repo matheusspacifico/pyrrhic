@@ -12,9 +12,13 @@ frames cost about the same as menu frames (0.46 M instructions, M2-NOTES.md sect
 15 fps on Old 3DS needs about 2.8x. A prototype of the section 7 ideas reached 1.29x
 (M2-NOTES.md section 9, DECISIONS.md #34), so that target is not reachable this way. The
 ARM11 counters show why (section 10, #35): 25 ARM instructions per guest instruction, a
-third of the time in instruction-cache stalls, data side fine; 15 fps needs about 9. Next
-step is the owner's call (stop, find which helpers and instructions make up the 25, or
-write a code generator of our own).
+third of the time in instruction-cache stalls, data side fine; 15 fps needs about 9.
+Breakdown on PC (section 11, #36): half of the 25 is the VU0 vector float check
+(`ps2_vfinish`); replacing it (`-DPYRRHIC_LEAN_VECTOR=ON`) gives 16.2, and 11.2 on variant E,
+checksum unchanged. Next step: the owner runs `build/3ds-variants/Zvperf.3dsx` and
+`Evperf.3dsx` on the device (instruction count is not time; estimate 39 to 49 ms against
+31.8), then decides between more helper work (one call per VU0 operation, estimate 8.5)
+and a code generator of our own.
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
@@ -79,6 +83,9 @@ scripts/analyze-insn-counts.py [file]    # per-function guest instructions per f
 scripts/build-3ds.sh [-D...]             # 3DS benchmark -> build/3ds/pyrrhic-bench.3dsx
 scripts/optimize-recomp.py --list <csv> [--steps entry,pc,calls,memory,locals] [--stack-base] [--optimize O2]
                                          # rewrite the hot functions -> generated/recomp-opt (M2-NOTES.md section 9)
+~/.venvs/armcount/bin/python scripts/count-arm-insns.py <elf> <snapshot> <frames> <counts.txt>
+                                         # run the device ELF's replay in Unicorn, ARM instructions per address (~1 min)
+scripts/attribute-arm-insns.py <elf> <counts.txt> <frames>   # by guest opcode and helper (COUNTS=, TOP=, DETAIL=1)
 scripts/deploy-3dslink.sh [-s] build/3ds/pyrrhic-bench.3dsx <ip>   # be explicit: build/ holds several .3dsx
 ```
 
@@ -89,7 +96,8 @@ Benchmark flow (docs/M2-NOTES.md section 4): build `build/pc-scalar` with
 `run-pc.sh`; `cmake --build build/pc-scalar --target pyrrhic_bench_pc` gives the reference
 instruction count and checksum to pass to `build-3ds.sh` (`-DPYRRHIC_BENCH_INSTRUCTIONS=`,
 `-DPYRRHIC_BENCH_CHECKSUM=`; `-DPYRRHIC_BENCH_PERF=ON` reads the ARM11 performance
-counters, `-DPYRRHIC_BENCH_LABEL=-x` names the report). `BUILD_DIR` for the PC scripts must be an absolute path.
+counters, `-DPYRRHIC_BENCH_LABEL=-x` names the report,
+`-DPYRRHIC_LEAN_VECTOR=ON` uses the lane-by-lane VU0 routines). `BUILD_DIR` for the PC scripts must be an absolute path.
 
 Trimmed variant: `ps2_recomp generated/config-trim/gow.toml`, then
 `BUILD_DIR=build/pc-trim scripts/build-pc.sh -DPYRRHIC_RECOMP_DIR=$PWD/generated/recomp-trim`.

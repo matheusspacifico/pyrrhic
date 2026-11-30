@@ -385,3 +385,84 @@ Per replayed frame (373,025 guest instructions):
   every helper; fewer stalls would allow more. ESTIMATE, not a measurement.
 - Not measured: which guest instructions or helpers account for the 25 (a per-function
   counter read would show it).
+
+## 11. What the 25 ARM instructions are made of (PC, 2026-11-30)
+
+Method, no device run: `scripts/count-arm-insns.py` loads the device ELF (`build/3ds*/pyrrhic-bench.elf`,
+the same image the 3DS runs) into the Unicorn CPU emulator, replaces the libctru-facing
+routines (allocator, clock, snapshot reader, report, counter calls) with host stand-ins and
+runs the frame replay, counting executed ARM instructions per address inside the window the
+device counters use. `scripts/attribute-arm-insns.py` maps the counts to out-of-line
+functions (symbol table) and, through the line tables, to the guest instruction a piece of
+recompiled code belongs to; a helper reached by a direct call is charged to the calling
+guest opcode at its average cost per call. Unicorn is the only new tool
+(`~/.venvs/armcount`, outside the repo).
+
+Checks: every emulated run gives checksum `991703f91a32655f`. Emulated totals against the
+device counters of section 10: Z 25.5 (device 25.1), E 19.8 (device 19.2) ARM instructions
+per guest instruction. The class figures below overlap by about 2% (calls reached from two
+places).
+
+ARM instructions per guest instruction, by guest opcode class:
+
+| Class | Share of guest instructions | Z | E | Z, gameplay snapshot (10 frames) |
+|---|---|---|---|---|
+| VU0 (COP2) operations | 2.5% | **13.4** | **12.5** | 10.6 |
+| Memory, 8 to 64 bit | 28% | 5.0 | 2.5 | 4.5 |
+| 128-bit load/store | 7% | 2.9 | 1.1 | 3.4 |
+| Integer (ALU, shifts, moves, multiply) | 35% (25% in E) | 2.6 | 2.5 | 2.7 |
+| Calls and returns | 4% | 0.7 | 0.6 | 0.6 |
+| FPU (COP1) | 3% | 0.4 | 0.3 | 0.7 |
+| Branches | 9% | 0.4 | 0.1 | 0.5 |
+| MMI 128-bit integer | 2% | 0.3 | 0.2 | 0.7 |
+| Function entry/exit | - | 0.3 | 0.2 | 0.3 |
+| Total | | 25.5 | 19.8 | 23.2 |
+
+- **Half of the executed ARM instructions serve 2.5% of the guest instructions.** A VU0
+  multiply-add costs 730 ARM instructions in Z: 2 x 327 in the out-of-line `ps2_vmul` /
+  `ps2_vadd` and 75 inline (broadcast, write-mask blend, copies of 16-byte values).
+- The cost is one routine: `ps2_vfinish`, the PS2 float range check on the result of a
+  vector add, subtract or multiply. On the scalar 128-bit types it runs 258 ARM
+  instructions per call (an integer compare per lane, a 16-step byte mask, two more
+  128-bit operations), 13,183 calls per frame: **36% of all executed instructions in Z,
+  46% in E**. This is why E, which made everything else cheaper, gained so little.
+- Other out-of-line code in Z: the dispatcher 4.3% (52 per call, 7,895 calls per frame),
+  the 128-bit memory helpers 7% (26 to 28 per call), the 32-bit ones 4% (5 to 7 per call).
+- Per execution in Z, inline + helper: `lw` 10.5 + 6.3, `sw` 10.3 + 8.8, `lq` 13 + 28,
+  `sq` 11 + 27, `addiu` 8, `jal` 29, a conditional branch 4. In E: `lw` 8.7, `sw` 10,
+  `lq` 13, `sq` 15.
+- The gameplay snapshot (frame 1700, 10 frames, checksum equal to the PC run) has the same
+  shape: VU0 46%, `ps2_vfinish` 31%.
+
+Fix tried: `src/runtime/lean_vector.h` (`-DPYRRHIC_LEAN_VECTOR=ON`) replaces the three
+vector operations with one out-of-line routine that works lane by lane: host operation,
+exponent test, flush of exponent 0, and the existing slow path when a lane has exponent
+255. Same results by construction; 64 ARM instructions per call instead of 327. No change
+in the submodule.
+
+| Build | ARM instructions per guest instruction (emulated) | Checksum |
+|---|---|---|
+| Z | 25.5 | same |
+| Z + lean vector | 16.2 | same |
+| E | 19.8 | same |
+| E + lean vector | **11.2** | same |
+
+What is left in E + lean vector: VU0 4.0 (164 per operation: 64 or 128 in the routine, 70
+inline, of which the write-mask blend with a constant mask is 9% of the total), integer
+2.5, memory 2.5, 128-bit load/store 1.0, calls 0.6, the rest 0.6.
+
+- **Near 9 is reachable without a code generator of our own, in instruction count.** One
+  helper took E from 19.8 to 11.2. Emitting each VU0 operation as a single lane-wise call
+  (a pattern rewrite in `scripts/optimize-recomp.py`, about 50 instructions per operation)
+  would give about 8.5. ESTIMATE, not built.
+- **Instruction count is not time.** The 9 of section 10 assumed 2.6 cycles per
+  instruction. The removed instructions sit in one small routine, while the
+  instruction-cache stalls (6.4 M cycles per frame in E, 24 ms on their own) belong to the
+  spread-out recompiled code and may not shrink with it. ESTIMATE for E + lean vector: 39 ms
+  per frame if the cycles per instruction hold, 49 ms if only non-stall cycles are saved
+  (E measured 68.9, target 31.8). Only a device run settles it:
+  `build/3ds-variants/Zvperf.3dsx` and `Evperf.3dsx` are built for that.
+- Below about 8 the remaining cost is the general code shape (64-bit registers in memory,
+  checked memory access, 7 to 10 ARM instructions for a plain integer instruction), which
+  is what a generator of our own would address; so would the instruction-cache stalls,
+  through smaller code.
