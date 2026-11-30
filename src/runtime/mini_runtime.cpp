@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "runtime/mini_runtime.h"
 
+#include "runtime/fast_regs.h"
+
 #include "ps2_runtime_macros.h"
 #include "ps2_runtime.h"
 #include "ps2_stubs.h"
@@ -338,6 +340,26 @@ bool PS2Runtime::dispatchGuestBranch(uint8_t *rdram, R5900Context *ctx, uint32_t
         ctx->pc = fallthroughPc;
     }
     return ctx->pc == fallthroughPc;
+}
+
+bool pyrDirectCallLeaves(R5900Context *ctx, PyrGuestFunction function, uint32_t target, uint32_t fallthrough)
+{
+    ctx->pc = target;
+    if (detail::chargeCycles(8u))
+    {
+        return true;
+    }
+    ++detail::count().calls;
+    function(pyrrhic::mini::ram(), ctx, pyrrhic::mini::runtime());
+    if (detail::stopped() || ctx->pc == 0u)
+    {
+        return true;
+    }
+    if (ctx->pc == target)
+    {
+        ctx->pc = fallthrough;
+    }
+    return ctx->pc != fallthrough;
 }
 
 bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept

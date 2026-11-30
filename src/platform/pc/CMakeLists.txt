@@ -103,6 +103,7 @@ add_executable(pyrrhic_bench_pc EXCLUDE_FROM_ALL
     "${PYRRHIC_ROOT}/src/runtime/mini_runtime.cpp"
     "${PYRRHIC_ROOT}/src/runtime/report.cpp"
     "${PYRRHIC_ROOT}/src/runtime/snapshot.cpp"
+    "${PYRRHIC_ROOT}/src/runtime/fast_memory.cpp"
     "${PYRRHIC_ROOT}/src/runtime/lean_memory.cpp"
     $<$<BOOL:${PYRRHIC_COUNT_INSNS}>:${PYRRHIC_ROOT}/src/runtime/insn_count.cpp>
     $<TARGET_OBJECTS:pyrrhic_recomp>

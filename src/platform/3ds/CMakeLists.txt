@@ -40,6 +40,7 @@ set(PYRRHIC_BENCH_SOURCES
     "${PYRRHIC_ROOT}/bench/synthetic.cpp"
     "${PYRRHIC_ROOT}/src/runtime/mini_runtime.cpp"
     "${PYRRHIC_ROOT}/src/runtime/report.cpp"
+    "${PYRRHIC_ROOT}/src/runtime/fast_memory.cpp"
     "${PYRRHIC_ROOT}/src/runtime/lean_memory.cpp")
 
 if(PYRRHIC_WITH_GAME)
