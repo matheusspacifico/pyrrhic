@@ -29,7 +29,8 @@ Open ends carried forward (M1-NOTES.md): look at what is actually drawn (stretch
 below); PC speed; no sound, pads or memory cards yet; two runtime gaps worked around in
 overrides.
 
-Stretch: title screen or first in-game frame visible on PC.
+Stretch: title screen or first in-game frame visible on PC. Reached 2026-11-30 (M2-NOTES.md
+section 8): main menu, new game, first level and pause menu, with broken rendering.
 
 ## M2 - 3DS logic benchmark (go / no-go)  ✅ done: NO-GO
 

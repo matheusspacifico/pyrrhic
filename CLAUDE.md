@@ -7,8 +7,10 @@ supply their own disc image.
 
 **Current milestone: M2 done, result NO-GO** (DECISIONS.md #32: Old 3DS runs the recompiled
 game at 4.18 M guest instructions/s, 89 ms of logic per front-end frame against a 25 ms
-threshold; the New 3DS estimate fails too). M3+ is on hold; next step is the owner's call
-(stop, or try the speed-up ideas in `docs/M2-NOTES.md` section 7 against the same benchmark).
+threshold; the New 3DS estimate fails too). M3+ is on hold. Measured afterwards: gameplay
+frames cost about the same as menu frames (0.46 M instructions, M2-NOTES.md section 8), so
+15 fps on Old 3DS needs about 2.8x. Next step is the owner's call (stop, or prototype the
+speed-up ideas of section 7 against the same benchmark).
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
@@ -88,6 +90,11 @@ Diagnostics (environment variables, boot logs are game-derived): `PYRRHIC_TRACE_
 RPC binds/calls, `PYRRHIC_TRACE_FILES=1` file opens and module commands,
 `PYRRHIC_TRACE_FRAMES=1` frame pacing, `PYRRHIC_PROFILE=1` guest program-counter samples,
 `PYRRHIC_PREFER_ARCHIVE=0|1` take repeated files from that archive.
+Reaching gameplay on PC (M2-NOTES.md section 8): `PYRRHIC_PAD_SCRIPT="300:cross,780:start,1600:square/6,1612:lx+110/20"`
+scripted presses (`PYRRHIC_PAD=0` no controller, `PYRRHIC_PAD_FROM=N`), `PYRRHIC_DRAW_EVERY=0`
+skip display lists (60 fps instead of seconds per frame), `PYRRHIC_SHOT_EVERY=N` save
+`shot-<frame>.ppm`, `PYRRHIC_COUNT_LOG=60` + `PYRRHIC_COUNT_EXCLUDE="0x17A1D0-0x17A29C,0x183878-0x1838D0"`
+logic instructions per frame (counting build). Allow about 5 minutes: the intro movie decodes slowly.
 
 The 3DS build is the benchmark only (`src/platform/3ds/`, CMake with devkitPro's 3DS.cmake);
 there is no game runner for the 3DS.

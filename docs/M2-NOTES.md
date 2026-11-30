@@ -219,3 +219,60 @@ hot guest registers in host registers within a block and writes only the low wor
 32-bit results, no per-instruction `pc` store, direct calls between recompiled functions
 instead of the dispatcher. None of them is measured; whether together they reach 4x is
 UNVERIFIED.
+
+## 8. Gameplay measurement on PC (2026-11-30, after the decision)
+
+Question: is a gameplay frame much heavier than the menu frame of section 3? Needed first:
+
+- **Disc check.** The native file service wrote 3 into the module's disc-state word, taken
+  for "verified" in M1. Measured: 3 makes the game show its wrong-disc screen (what the
+  "front-end" of M1 and of sections 3-6 actually was: logo screens, then that message
+  alternating with a 2D title). 2 makes it wait; 0, 1, 4 and 5 let it continue. Now 1.
+- **Controller** (`src/game/scus_97399_input.*`): the game's pad2/vibration calls are
+  answered by the runtime's implementation, but only from frame 90 on. Binding them at
+  start-up (or answering quickly in any way) makes the main thread run ahead of the game's
+  own loading and call through a null object; the original, blocking calls hide that race.
+  `PYRRHIC_PAD_SCRIPT` presses buttons at given frames.
+- **Frame capture** (`PYRRHIC_SHOT_EVERY`) and **no-draw mode** (`PYRRHIC_DRAW_EVERY=0`:
+  the game's DMA send routine is skipped and the GS "finished" flag set instead). Drawing a
+  level frame costs the PC runner 2-4 s; without it the runner holds 60 frames per second.
+- With these the PC runner shows the publisher screen, the 3D main menu, starts a new
+  game, plays the intro movie through the game's own decoder, loads the first level and
+  opens the in-game pause menu. Rendering is recognisable but broken (missing or wrong
+  textures, text with gaps, odd camera in the level). This is the M1 stretch goal.
+
+Logic instructions per frame (all guest threads, the two wait routines excluded, 60-frame
+blocks, `PYRRHIC_COUNT_LOG`):
+
+| State | per frame |
+|---|---|
+| Wrong-disc / 2D title (sections 3-6) | about 466,000 |
+| 3D main menu | about 441,000 |
+| First level, scripted stick and attack inputs, 4 minutes of game time | 448,000 - 468,000 |
+| In-game pause menu | 475,000 - 593,000 |
+| Level load and intro movie (one "frame") | 15 billion in total |
+
+- **A gameplay frame costs about the same as a menu frame: roughly 0.46 M guest
+  instructions**, not millions. One frame is one field (60 per second) in every state.
+- Limits of this sample: the first minutes of the first level only; whether the scripted
+  inputs met enemies is UNVERIFIED (the picture is too broken to tell, and the count never
+  rose above 468,000); heavy combat may cost more.
+- A replay of a level snapshot on the minimal runtime runs only half of the real frame's
+  work (228,000 of 463,000 instructions in the functions both execute) and stops after 15
+  frames, so there is no device measurement of level code. The 4.18 M/s of section 6 is
+  the only measured rate; level code may be slower if it leans more on VU0 macro code
+  (1.4 M/s in the synthetic loop). UNVERIFIED.
+
+What it means, using the measured 4.18 M instructions/s (Old 3DS):
+
+| | logic per frame | frames per second from logic alone |
+|---|---|---|
+| Old 3DS, measured rate | about 110 ms | 9 |
+| Old 3DS, target 15 fps with 40 ms of the 66.7 ms for logic | needs 11.5 M/s (2.8x) | - |
+| New 3DS ESTIMATE (12.5 M/s) | about 37 ms | 27 |
+
+15 fps also assumes the game accepts running its logic once every four fields (it counts
+elapsed fields, so probably; UNVERIFIED) and that rendering, audio and I/O fit in the rest.
+The no-go of DECISIONS #32 was measured against 25 ms and stands as recorded; a different
+target is a new decision.
+
