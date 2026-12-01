@@ -2,6 +2,7 @@
 #include "bench.h"
 
 #include "hal/clock.h"
+#include "hal/perf_counters.h"
 #include "ps2_runtime_macros.h"
 #include "ps2_runtime.h"
 #include "runtime/mini_runtime.h"
@@ -264,11 +265,17 @@ namespace pyrrhic::bench
             uint32_t stride;
         };
 
+        bool g_perfCounters = false;
+
         void runWorkload(const Workload &workload, R5900Context &ctx)
         {
             const uint32_t passes = workload.stride != 0u ? workload.iterations / (kBufferWords * 4u / workload.stride) : 1u;
             const uint32_t perPass = workload.stride != 0u ? kBufferWords * 4u / workload.stride : workload.iterations;
             uint64_t executed = 0;
+            if (g_perfCounters)
+            {
+                hal::perfStart(0u);
+            }
             const uint64_t start = hal::clockTicks();
             for (uint32_t pass = 0; pass < passes; ++pass)
             {
@@ -287,15 +294,22 @@ namespace pyrrhic::bench
                 executed += static_cast<uint64_t>(perPass) * workload.instructionsPerIteration;
             }
             const uint64_t ticks = hal::clockTicks() - start;
+            const hal::PerfSample sample = g_perfCounters ? hal::perfStop() : hal::PerfSample{};
             const double seconds = static_cast<double>(ticks) / static_cast<double>(hal::clockTicksPerSecond());
             reportf(" %-7s %7.2f  (%uM in %.0f ms) %08x\n", workload.name,
                         static_cast<double>(executed) / seconds / 1e6, static_cast<unsigned>(executed / 1000000u),
                         seconds * 1000.0, static_cast<unsigned>(getRegU32(&ctx, 9) ^ getRegU32(&ctx, 10) ^ getRegU32(&ctx, 2)));
+            if (g_perfCounters)
+            {
+                reportf("   %s %u, %s %u\n   in %u cycles\n", hal::perfEventName(0u, 0u), static_cast<unsigned>(sample.count0),
+                        hal::perfEventName(0u, 1u), static_cast<unsigned>(sample.count1), static_cast<unsigned>(sample.cycles));
+            }
         }
     }
 
-    void runSynthetic()
+    void runSynthetic(bool perfCounters)
     {
+        g_perfCounters = perfCounters;
         reportf("== synthetic guest loops (M insn/s)\n");
         if (!mini::initialise())
         {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "bench.h"
+#include "platform/3ds/icache_probe_3ds.h"
 #include "runtime/report.h"
 
 #include <3ds.h>
@@ -24,7 +25,7 @@ namespace
     using pyrrhic::reportf;
 
     constexpr char kLabel[] = PYRRHIC_BENCH_LABEL;
-    constexpr char kReportPath[] = "sdmc:/pyrrhic-bench" PYRRHIC_BENCH_LABEL ".txt";
+    char g_reportPath[96];
 
     void reportMemory(const char *label)
     {
@@ -85,7 +86,13 @@ int main(int argc, char **argv)
     const bool haveRomfs = R_SUCCEEDED(romfsInit());
     hidScanInput();
     const bool linked = (hidKeysHeld() & KEY_L) != 0u && link3dsStdio() >= 0;
-    std::FILE *log = std::fopen(kReportPath, "w");
+#ifdef PYRRHIC_BENCH_PERF
+    const bool missesEveryFrame = (hidKeysHeld() & KEY_X) != 0u;
+#else
+    const bool missesEveryFrame = false;
+#endif
+    std::snprintf(g_reportPath, sizeof(g_reportPath), "sdmc:/pyrrhic-bench%s%s.txt", kLabel, missesEveryFrame ? "-miss" : "");
+    std::FILE *log = std::fopen(g_reportPath, "w");
     pyrrhic::setReportFile(log);
 
     bool isNew3ds = false;
@@ -95,13 +102,22 @@ int main(int argc, char **argv)
     {
         reportf(" variant %s\n", kLabel);
     }
+    if (missesEveryFrame)
+    {
+        reportf(" X held: cache misses on every frame\n");
+    }
     reportf(" %s 3DS, built %s %s\n", isNew3ds ? "New" : "Old", __DATE__, __TIME__);
     reportf(" image %.2f MB + bss %.2f MB\n", (__bss_start__ - __start__) / 1048576.0,
             (__bss_end__ - __bss_start__) / 1048576.0);
     reportMemory("start");
     reportf(" largest free block %.2f MB\n", largestFreeBlock() / 1048576.0);
 
-    pyrrhic::bench::runSynthetic();
+#ifdef PYRRHIC_BENCH_PERF
+    pyrrhic::bench::runSynthetic(true);
+    pyrrhic::platform3ds::runIcacheProbe();
+#else
+    pyrrhic::bench::runSynthetic(false);
+#endif
     reportMemory("ram");
     reportf(" largest free block %.2f MB\n", largestFreeBlock() / 1048576.0);
 
@@ -115,6 +131,7 @@ int main(int argc, char **argv)
 #ifdef PYRRHIC_BENCH_PERF
     config.perfCounters = true;
 #endif
+    config.perfFixedPair = missesEveryFrame ? 0 : -1;
     if (config.snapshotPath != nullptr)
     {
         pyrrhic::bench::runReplay(config);
@@ -134,7 +151,7 @@ int main(int argc, char **argv)
         std::fclose(log);
         pyrrhic::setReportFile(nullptr);
     }
-    std::printf("START: exit. Report also in\n%s\n", kReportPath);
+    std::printf("START: exit. Report also in\n%s\n", g_reportPath);
 
     while (aptMainLoop())
     {

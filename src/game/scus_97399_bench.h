@@ -7,6 +7,7 @@
 namespace pyrrhic::game
 {
     constexpr uint32_t kMaxPerfPairs = 8u;
+    constexpr uint32_t kMaxPerfFrames = 64u;
 
     struct ReplayPerf
     {
@@ -28,9 +29,11 @@ namespace pyrrhic::game
         uint64_t ramChecksum;
         uint32_t fieldsElapsed;
         ReplayPerf perf[kMaxPerfPairs];
+        uint32_t perfFrameCount0[kMaxPerfFrames];
     };
 
     void setReplayPerfCounters(bool enabled);
+    void setReplayPerfPair(int32_t pair);
 
     bool loadReplaySnapshot(const char *path, const char **error);
 

@@ -93,6 +93,8 @@ namespace pyrrhic::game
         bool g_perfEnabled = false;
         bool g_perfRunning = false;
         uint32_t g_perfPair = 0;
+        uint32_t g_perfFrame = 0;
+        int32_t g_perfFixedPair = -1;
 
         void perfCloseFrame()
         {
@@ -107,6 +109,10 @@ namespace pyrrhic::game
             total.count0 += sample.count0;
             total.count1 += sample.count1;
             ++total.frames;
+            if (g_perfFrame < kMaxPerfFrames)
+            {
+                s.result.perfFrameCount0[g_perfFrame] = sample.count0;
+            }
         }
 
         void perfOpenFrame(uint32_t frame)
@@ -116,7 +122,8 @@ namespace pyrrhic::game
             {
                 return;
             }
-            g_perfPair = frame % pairs;
+            g_perfPair = g_perfFixedPair >= 0 ? static_cast<uint32_t>(g_perfFixedPair) % pairs : frame % pairs;
+            g_perfFrame = frame;
             g_perfRunning = true;
             hal::perfStart(g_perfPair);
         }
@@ -345,6 +352,11 @@ namespace pyrrhic::game
     void setReplayPerfCounters(bool enabled)
     {
         g_perfEnabled = enabled;
+    }
+
+    void setReplayPerfPair(int32_t pair)
+    {
+        g_perfFixedPair = pair;
     }
 
     bool loadReplaySnapshot(const char *path, const char **error)

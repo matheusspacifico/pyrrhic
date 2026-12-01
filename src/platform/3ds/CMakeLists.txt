@@ -17,7 +17,7 @@ set(PYRRHIC_BENCH_FRAMES 40 CACHE STRING "Frames to replay")
 set(PYRRHIC_BENCH_INSTRUCTIONS 0 CACHE STRING
     "Guest instructions the PC counting build reports for the same replay (0 = unknown)")
 set(PYRRHIC_BENCH_CHECKSUM 0 CACHE STRING "State checksum the PC build reports for the same replay (0 = unknown)")
-option(PYRRHIC_BENCH_PERF "Read the ARM11 performance counters during the replay (one event pair per frame)" OFF)
+option(PYRRHIC_BENCH_PERF "Read the ARM11 performance counters: synthetic loops, code sleds, replay (one event pair per frame, or cache misses on every frame with X held at start)" OFF)
 option(PYRRHIC_LEAN_VECTOR "Compile generated code with the lane-by-lane VU0 add, subtract and multiply (src/runtime/lean_vector.h)" OFF)
 set(PYRRHIC_BENCH_LABEL "" CACHE STRING "Variant name shown in the report and appended to its file name")
 
@@ -41,6 +41,7 @@ set(PYRRHIC_BENCH_SOURCES
     "${PYRRHIC_ROOT}/src/platform/3ds/bench_main.cpp"
     "${PYRRHIC_ROOT}/src/platform/3ds/clock_3ds.cpp"
     "${PYRRHIC_ROOT}/src/platform/3ds/perf_counters_3ds.cpp"
+    "${PYRRHIC_ROOT}/src/platform/3ds/icache_probe_3ds.cpp"
     "${PYRRHIC_ROOT}/bench/synthetic.cpp"
     "${PYRRHIC_ROOT}/src/runtime/mini_runtime.cpp"
     "${PYRRHIC_ROOT}/src/runtime/report.cpp"

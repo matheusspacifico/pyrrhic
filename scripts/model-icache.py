@@ -225,6 +225,9 @@ print("model: %d KB, %d-way, 32-byte lines, %s replacement, overfetch %d" % (SIZ
 print("misses per frame: %.0f on the frames the device samples (%s), %.0f over frames 2..%d, first frame %d" % (sampledMean, ",".join(str(i + 1) for i in SAMPLED), steadyMean, frames, per[0]))
 if DEVICE:
     print("device: %.0f per frame, model/device %.3f" % (DEVICE, sampledMean / DEVICE))
+if os.environ.get("PER_FRAME", "0") != "0":
+    for k in range(0, frames, 5):
+        print("by frame:" + "".join(" %7d" % v for v in per[k:k + 5]))
 steadyFrames = max(frames - 1, 1)
 print("\n== hot path")
 guestSlots = sum(1 for s in executed if guestMap[s])

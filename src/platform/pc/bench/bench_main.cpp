@@ -13,11 +13,12 @@ int main(int argc, char **argv)
 {
     pyrrhic::bench::Config config = {};
     config.snapshotPath = argc > 1 ? argv[1] : nullptr;
+    config.perfFixedPair = -1;
     config.frames = argc > 2 ? static_cast<uint32_t>(std::strtoul(argv[2], nullptr, 10)) : 60u;
 
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     std::printf("Pyrrhic logic benchmark (PC)\n");
-    pyrrhic::bench::runSynthetic();
+    pyrrhic::bench::runSynthetic(false);
     if (config.snapshotPath != nullptr)
     {
         pyrrhic::bench::runReplay(config);

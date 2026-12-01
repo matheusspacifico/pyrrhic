@@ -38,6 +38,7 @@ namespace pyrrhic::bench
         reportf(" loaded in %.0f ms\n", milliseconds(hal::clockTicks() - loadStart));
 
         game::setReplayPerfCounters(config.perfCounters);
+        game::setReplayPerfPair(config.perfFixedPair);
         const game::ReplayResult result = game::replayFrames(config.frames);
         const mini::Counters &counters = mini::counters();
         if (result.framesRun == 0u)
@@ -95,6 +96,18 @@ namespace pyrrhic::bench
             reportf(" perf %u fr cyc %" PRIu64 "\n", static_cast<unsigned>(perf.frames), perf.cycles / perf.frames);
             reportf("  %s %" PRIu64 "\n", hal::perfEventName(pair, 0u), perf.count0 / perf.frames);
             reportf("  %s %" PRIu64 "\n", hal::perfEventName(pair, 1u), perf.count1 / perf.frames);
+        }
+        if (config.perfCounters && config.perfFixedPair >= 0)
+        {
+            reportf(" %s by frame\n", hal::perfEventName(static_cast<uint32_t>(config.perfFixedPair), 0u));
+            for (uint32_t frame = 0; frame < result.framesRun && frame < game::kMaxPerfFrames; ++frame)
+            {
+                reportf(" %7u%s", static_cast<unsigned>(result.perfFrameCount0[frame]), frame % 5u == 4u ? "\n" : "");
+            }
+            if (result.framesRun % 5u != 0u)
+            {
+                reportf("\n");
+            }
         }
         reportf(" checksum %016" PRIx64 "\n", result.ramChecksum);
         if (config.knownChecksum != 0u)

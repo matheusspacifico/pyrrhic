@@ -13,9 +13,10 @@ namespace pyrrhic::bench
         uint64_t knownLogicInstructions;
         uint64_t knownChecksum;
         bool perfCounters;
+        int32_t perfFixedPair;
     };
 
-    void runSynthetic();
+    void runSynthetic(bool perfCounters);
 
     void runReplay(const Config &config);
 }
