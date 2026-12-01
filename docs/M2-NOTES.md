@@ -551,9 +551,14 @@ executed block in order (counted window and wait routine); `scripts/model-icache
 that trace to a cache model and attributes each miss to the function holding the missing
 line and to the recompiled function running at the time.
 
-Geometry: UNVERIFIED from documentation (3dbrew and the ARM manual could not be fetched in
-this session). The model uses 16 KB, 4-way, 32-byte lines, per-set round-robin, because
-that is what fits the control builds; 8 KB and 32 KB are off by 1.8x and 0.36x on Z.
+Geometry: 16 KB, 4-way, 32-byte lines, virtually indexed, round-robin replacement, no L2
+on the Old 3DS. Sources: the ARM11 MPCore manual (DDI 0360F: 16, 32 or 64 KB chosen at
+synthesis, always 4-way with eight-word lines, "round-robin", no random option) and
+Copetti's 3DS write-up for the 16 KB; 3dbrew lists an L2 controller for the New 3DS only.
+UNVERIFIED: no Cache Type Register value read on a 3DS was found, and the manual does not
+say whether the round-robin counter is per set or one for the cache (the model uses per
+set; one counter gives 0.80 on Z and 0.46 on F). The fit agrees: 8 KB and 32 KB are off by
+1.8x and 0.36x on Z.
 
 Check against the device (misses per frame, frames 1, 9, 17, 25, 33 as on the device):
 
@@ -571,10 +576,16 @@ Check against the device (misses per frame, frames 1, 9, 17, 25, 33 as on the de
   ones sent to the device, program-counter changes agree within 2% in all four builds
   (F 146 K against 149 K), instructions within 1 to 5%.
 - Not the explanation (each tried on all four traces): cache size 4 to 64 KB, 1, 2 or 4
-  ways, LRU, random, per-set or cache-wide round-robin, fetching 1 to 3 words past the end
-  of a block. No system call runs in the counted window. The device's F figure is above
+  ways, LRU, random, per-set or cache-wide round-robin, fetching 1 to 7 words past the end
+  of every block (the manual gives a 3-instruction prefetch buffer and 5 to 7 cycles for a
+  mispredicted branch; 7 words everywhere is an upper bound and gives 0.69 on F, 1.24 on
+  Z). No system call runs in the counted window. The device's F figure is above
   what a direct-mapped 16 KB cache gives on this trace (123,925), so the extra misses do
-  not come from the replacement policy. Cause unknown.
+  not come from the replacement policy. Cause unknown. The manual's definition of the
+  counter ("instruction cache miss to a cachable location requires fetch from external
+  memory") does not say whether cancelled fetches count. Not testable on PC: the kernel can
+  invalidate the instruction cache from the other core (3dbrew,
+  KCacheMaintenanceInterruptEvent).
 - Consequence: the per-function ranking and the ratios below are model results. For F the
   absolute numbers are a lower bound.
 
@@ -620,5 +631,5 @@ What-if on the F trace (model misses relative to 71,638; the goal is 0.55):
   ratios as plus or minus 0.1.
 - `count-arm-insns.py` without a trace installs its block hook only inside the counted
   window and reports 1.5 to 4% fewer instructions than with a trace (F 9.05 against 9.39
-  per guest instruction, device 9.26). UNVERIFIED which is closer: the device counter may
-  leave out folded branches.
+  per guest instruction, device 9.26). UNVERIFIED which is closer: the manual counts
+  folded branches under a separate event (0x09), so the device figure leaves them out.
