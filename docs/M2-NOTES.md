@@ -570,8 +570,7 @@ Check against the device (misses per frame, frames 1, 9, 17, 25, 33 as on the de
 | F | 128,209 | 71,638 | **0.56** |
 
 - **The model fits the control builds and under-predicts the rewritten ones**, by about
-  50 K misses per frame in both E and F. E + lean vector was not modelled (its ELF was
-  overwritten by F).
+  50 K misses per frame in both E and F. E + lean vector was modelled later (section 13).
 - The trace is the device's instruction stream: the `.3dsx` files are byte-identical to the
   ones sent to the device, program-counter changes agree within 2% in all four builds
   (F 146 K against 149 K), instructions within 1 to 5%.
@@ -633,3 +632,81 @@ What-if on the F trace (model misses relative to 71,638; the goal is 0.55):
   window and reports 1.5 to 4% fewer instructions than with a trace (F 9.05 against 9.39
   per guest instruction, device 9.26). UNVERIFIED which is closer: the manual counts
   folded branches under a separate event (0x09), so the device figure leaves them out.
+
+## 13. Does the model predict changes? PC results and device builds (2026-12-01)
+
+Fifth calibration point: E + lean vector rebuilt (F's steps without `vu0`, the
+`lean_vector.h` of commit 9c9dcbc; the `.3dsx` matches the one that ran on the device except
+for the build time), traced and modelled.
+
+| Build | Device | Model | Model / device | Device - model |
+|---|---|---|---|---|
+| Z | 202,925 | 214,032 | 1.05 | -11,107 |
+| Z + lean vector | 192,785 | 211,123 | 1.10 | -18,338 |
+| E | 176,135 | 129,581 | 0.74 | 46,554 |
+| E + lean vector | 129,224 | 85,164 | 0.66 | 44,060 |
+| F | 128,209 | 71,638 | 0.56 | 56,571 |
+
+| Change | Device | Model |
+|---|---|---|
+| Z to Z + lean vector | -10,140 | -2,909 |
+| Z to E | -26,790 | -84,451 |
+| E to E + lean vector | -46,911 | -44,417 |
+| E + lean vector to F | -1,015 | -13,526 |
+
+- **One change of four is predicted** (E to E + lean vector, within 6%). The rewrite
+  (Z to E) is over-predicted by 58 K misses per frame and that offset stays in every
+  rewritten build (44 to 57 K); the `vu0` step is predicted at -16% and measured at -1%.
+- Read as an offset, the model is right about lean vector on E and wrong by 12 K on `vu0`;
+  read as a ratio it is wrong on both. Five points do not separate the two readings.
+
+F with the hot functions at `-Os` (no `--optimize O2`; the rest of the image was already
+`-Os`). PC: checksum and 14,921,021 instructions match on the counting build and in the
+ARM emulator. Against F built from the same benchmark sources (both hold the code sleds
+below, which move the layout: F goes from 71,638 to 72,012 in the model):
+
+| | F (`-O2` hot) | F at `-Os` |
+|---|---|---|
+| Hot functions, bytes (329 symbols) | 1,228,828 | 1,047,392 (-15%) |
+| The 10 functions with most misses in F, bytes | 123,848 | 110,860 (-10%) |
+| Code executed in a frame | 360,802 bytes, 12,262 lines | 367,453 bytes, 13,952 lines |
+| Functions executed | 424 | 496 |
+| ARM instructions per guest instruction, with / without a trace | 9.39 / 9.05 | 10.06 / 9.71 |
+| Program-counter changes per frame | 146 K | 283 K |
+| Model misses per frame | 72,012 | 95,238 (**1.32x**) |
+
+- **`-Os` is not the denser code section 12 asks for**: the hot functions shrink by 10 to
+  15% on disk, but a frame executes more bytes in more lines, because helpers that `-O2`
+  inlined become calls. The model expects 32% more misses and the build runs 7% more
+  instructions, so it should be slower than F on the device.
+- Its use is as a test: the model predicts a clear rise. With the offset reading the
+  device figure would be about 152 K, with the ratio reading about 170 K; a figure near
+  F's 128 K, or below, means the model does not predict changes.
+
+Added to the 3DS benchmark (`-DPYRRHIC_BENCH_PERF=ON`), no device result yet:
+
+- The synthetic loops report instruction-cache misses, data-cache read misses and cycles.
+  They fit in the cache, so anything far from zero is a source the trace cannot see; a
+  hidden source of 50 K misses per 39.8 ms frame would be about 4.7 per 1,000 cycles.
+- Code sleds (`src/platform/3ds/icache_probe_3ds.cpp`), 256 passes each, misses,
+  instructions and mispredicted branches per pass, with the cache model's count by hand:
+
+| Sled | Lines executed | Model misses per pass | What a different figure means |
+|---|---|---|---|
+| Straight line, 12 KB | 384 | 0 | misses that do not come from the code running |
+| Straight line, 32 KB | 1,024 | 1,024 | the counter is not one per line fetched, or the cache is not 16 KB |
+| Every other line, jumping over the next | 1,024 | 1,024 | up to 2,047 if fetches past a taken branch count |
+| Same, with a never-taken backward branch to the skipped line | 1,025 | 1,025 | up to 2,049 if fetches at a wrongly predicted target count |
+| 1,023 calls of a leaf | 130 | 0 | control for calls and returns in code that fits |
+
+  ASSUMPTION for the fourth sled: a conditional branch not in the branch target cache is
+  predicted taken when it points backward (ARM11 static prediction).
+- X held at start: the replay reads the miss counter on all 40 frames and lists them
+  (report `pyrrhic-bench<label>-miss.txt`); `PER_FRAME=1` makes `model-icache.py` print
+  the same list. The model's frames differ by under 3% and alternate between two values
+  from frame 15 on.
+
+Builds left ready (`build/3ds-variants/`): `Fperf2.3dsx` (F, new benchmark code, ELF in
+`build/3ds-f-probe`), `FOsperf.3dsx` (F at `-Os`, ELF in `build/3ds-f-os`, sources in
+`generated/recomp-opt-os`). `build/3ds-opt-ev` holds E + lean vector (sources in
+`generated/recomp-opt-ev`); `generated/recomp-opt` is F.

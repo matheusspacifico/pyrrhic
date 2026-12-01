@@ -24,8 +24,11 @@ misses did not move (128 K per frame, 45% of the time in fetch stalls). A cache 
 the emulator trace (#40, section 12): a frame executes 361 KB of code, 24 times the cache;
 10 functions take half of the misses and 40 take 80%; regrouping cannot cut them by the
 45% needed, halving the size of those 10 can. The model fits Z and under-predicts F
-(0.56), cause not found. Next step is the owner's call: a device check of that gap, then
-denser code for the 10 to 40 worst functions.
+(0.56), cause not found; of four measured changes it predicts one (#41, section 13). Test
+builds are ready in `build/3ds-variants`: `Fperf2` (F with cache-miss reads over the
+synthetic loops and code sleds) and `FOsperf` (F at `-Os`: model 1.32x the misses of F).
+Next step is the owner's device runs of those two, then denser code for the 10 to 40
+worst functions if the model holds.
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
@@ -95,7 +98,7 @@ scripts/optimize-recomp.py --list <csv> [--steps entry,pc,calls,memory,locals,vu
 ~/.venvs/armcount/bin/python scripts/count-arm-insns.py <elf> <snapshot> <frames> <counts.txt> <trace>
                                          # same, and write the executed-block trace (180 to 320 MB)
 scripts/model-icache.py <elf> <trace>    # instruction-cache model: misses per function, hot-path size, what-ifs
-                                         # (ICACHE_KB=, ICACHE_WAYS=, ICACHE_POLICY=, DEVICE_MISSES=, WHATIF=0, TOP=; ~3 min)
+                                         # (ICACHE_KB=, ICACHE_WAYS=, ICACHE_POLICY=, DEVICE_MISSES=, WHATIF=0, TOP=, PER_FRAME=1; ~3 min)
 scripts/attribute-arm-insns.py <elf> <counts.txt> <frames>   # by guest opcode and helper (COUNTS=, TOP=, DETAIL=1)
 scripts/deploy-3dslink.sh [-s] build/3ds/pyrrhic-bench.3dsx <ip>   # be explicit: build/ holds several .3dsx
 ```
@@ -107,7 +110,7 @@ Benchmark flow (docs/M2-NOTES.md section 4): build `build/pc-scalar` with
 `run-pc.sh`; `cmake --build build/pc-scalar --target pyrrhic_bench_pc` gives the reference
 instruction count and checksum to pass to `build-3ds.sh` (`-DPYRRHIC_BENCH_INSTRUCTIONS=`,
 `-DPYRRHIC_BENCH_CHECKSUM=`; `-DPYRRHIC_BENCH_PERF=ON` reads the ARM11 performance
-counters, `-DPYRRHIC_BENCH_LABEL=-x` names the report,
+counters (hold X at start for cache misses on every frame), `-DPYRRHIC_BENCH_LABEL=-x` names the report,
 `-DPYRRHIC_LEAN_VECTOR=ON` uses the lane-by-lane VU0 routines). `BUILD_DIR` for the PC scripts must be an absolute path.
 
 Trimmed variant: `ps2_recomp generated/config-trim/gow.toml`, then
