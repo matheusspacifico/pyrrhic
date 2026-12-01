@@ -4,6 +4,9 @@ from unicorn import *
 from unicorn.arm_const import *
 
 elf, snap, frames, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+tracePath = sys.argv[5] if len(sys.argv) > 5 else None
+TRACE_ON, TRACE_OFF, TRACE_FRAME = 0, 1, 2
+trace = array.array("I")
 NM = os.environ.get("DEVKITARM", "/opt/devkitpro/devkitARM") + "/bin/arm-none-eabi-nm"
 sym = {}
 for l in subprocess.run([NM, elf], capture_output=True, text=True).stdout.split("\n"):
@@ -92,6 +95,8 @@ def h_resume(u):
     set_counting(True)
 def h_stop(u):
     set_counting(False); state["frames"] += 1
+    if tracePath:
+        trace.append(TRACE_FRAME)
     sret = u.reg_read(UC_ARM_REG_R0)
     u.mem_write(sret, b"\0" * 12)
     if True:
@@ -138,6 +143,17 @@ NSLOT = (TEXT_HI - TEXT_LO) >> 2
 counts = array.array("Q", bytes(8 * NSLOT))
 sizes = array.array("I", bytes(4 * NSLOT))
 nblocks = [0]
+def on_traced_block(u, addr, size, _):
+    i = (addr - TEXT_LO) >> 2
+    n = size >> 2
+    while n > 511:
+        trace.append(i | (511 << 23))
+        i += 511
+        n -= 511
+    if n:
+        trace.append(i | (n << 23))
+    if counting[0]:
+        on_block(u, addr, size, _)
 def on_block(u, addr, size, _):
     i = (addr - TEXT_LO) >> 2
     counts[i] += 1
@@ -148,6 +164,11 @@ def on_block(u, addr, size, _):
 block_hook = [None]
 def set_counting(on):
     counting[0] = on
+    if tracePath:
+        trace.append(TRACE_ON if on else TRACE_OFF)
+        if block_hook[0] is None:
+            block_hook[0] = uc.hook_add(UC_HOOK_BLOCK, on_traced_block, None, TEXT_LO, TEXT_HI)
+        return
     if on and block_hook[0] is None:
         block_hook[0] = uc.hook_add(UC_HOOK_BLOCK, on_block, None, TEXT_LO, TEXT_HI)
     elif not on and block_hook[0] is not None:
@@ -193,6 +214,12 @@ with open(out, "w") as f:
             f.write("%x %d %d\n" % (TEXT_LO + 4 * i, sizes[i], c))
             total += c * (sizes[i] >> 2)
         i += 1
+if tracePath:
+    assert NSLOT < (1 << 23)
+    with open(tracePath, "wb") as f:
+        f.write(struct.pack("<4sII", b"PYTR", TEXT_LO, len(trace)))
+        trace.tofile(f)
+    print("trace: %d entries -> %s" % (len(trace), tracePath))
 for r in state["reports"]:
     try:
         print("report:", (r[0] % r[1:1 + r[0].count("%")]).strip())
