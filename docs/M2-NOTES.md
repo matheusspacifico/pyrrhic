@@ -543,3 +543,82 @@ Device run of F (Old 3DS XL, 2026-11-30, one run, counter build, checksum matche
 - What is left to gain from instruction count alone is small (the direct-call wrapper is
   about 0.4 per guest instruction). The remaining gap is mostly a question of where the
   128 K misses per frame come from.
+
+## 12. Which code takes the instruction-cache misses (PC model, 2026-12-01)
+
+Method, no device run: `scripts/count-arm-insns.py` takes a fifth argument and writes every
+executed block in order (counted window and wait routine); `scripts/model-icache.py` feeds
+that trace to a cache model and attributes each miss to the function holding the missing
+line and to the recompiled function running at the time.
+
+Geometry: UNVERIFIED from documentation (3dbrew and the ARM manual could not be fetched in
+this session). The model uses 16 KB, 4-way, 32-byte lines, per-set round-robin, because
+that is what fits the control builds; 8 KB and 32 KB are off by 1.8x and 0.36x on Z.
+
+Check against the device (misses per frame, frames 1, 9, 17, 25, 33 as on the device):
+
+| Build | Device | Model | Model / device |
+|---|---|---|---|
+| Z | 202,925 | 214,032 | 1.05 |
+| Z + lean vector | 192,785 | 211,123 | 1.10 |
+| E | 176,135 | 129,581 | 0.74 |
+| F | 128,209 | 71,638 | **0.56** |
+
+- **The model fits the control builds and under-predicts the rewritten ones**, by about
+  50 K misses per frame in both E and F. E + lean vector was not modelled (its ELF was
+  overwritten by F).
+- The trace is the device's instruction stream: the `.3dsx` files are byte-identical to the
+  ones sent to the device, program-counter changes agree within 2% in all four builds
+  (F 146 K against 149 K), instructions within 1 to 5%.
+- Not the explanation (each tried on all four traces): cache size 4 to 64 KB, 1, 2 or 4
+  ways, LRU, random, per-set or cache-wide round-robin, fetching 1 to 3 words past the end
+  of a block. No system call runs in the counted window. The device's F figure is above
+  what a direct-mapped 16 KB cache gives on this trace (123,925), so the extra misses do
+  not come from the replacement policy. Cause unknown.
+- Consequence: the per-function ranking and the ratios below are model results. For F the
+  absolute numbers are a lower bound.
+
+Hot path of F (40 frames):
+
+| | |
+|---|---|
+| Code executed in a frame | 361 KB, 12,261 distinct cache lines: **24 times the cache** |
+| Code executed over the run | 407 KB (394 KB recompiled functions, 14 KB runtime), 268 pages |
+| Functions executed | 424, of them 300 recompiled |
+| Misses in recompiled functions / runtime and helpers | 86% / 14% |
+| Functions for 50% / 80% / 90% of the misses | 10 / 40 / 85 |
+| Recompiled functions for the same, helpers charged to the caller | 7 / 26 / 60 |
+| Cache lines for 50% / 80% of the misses | 600 / 2,873 |
+
+- Z executes 455 KB per frame (16,421 lines), E 420 KB (14,083).
+- The misses are concentrated by function and not by size: the 10 functions with half of
+  the misses execute 73 KB between them, 4.5 times the cache. The first one alone is
+  15.6 KB of executed code, entered once per frame, 18% of the misses.
+
+What-if on the F trace (model misses relative to 71,638; the goal is 0.55):
+
+| Change | Ratio |
+|---|---|
+| No conflict misses at all (fully associative) | 0.69 |
+| Only executed instructions, packed, in the 10 functions with most misses | 0.98 |
+| Same in 40 functions | 0.69 |
+| Same in every function | 0.60 |
+| The 10 functions with most misses at 3/4 of their size | 0.70 |
+| The 10 functions at 1/2 | **0.44** |
+| The 40 functions at 3/4 / at 1/2 | 0.63 / 0.36 |
+| All code at 4/5, 3/4, 2/3, 1/2 of its size | 0.55, 0.58, 0.43, 0.28 |
+| 32 KB cache | 0.35 |
+
+- **Regrouping is not enough.** A perfect split of executed and unexecuted code in every
+  function is the ceiling of what layout can do and gives 0.60; in the 10 worst functions
+  it gives nothing.
+- **Size is the lever, and it is local**: the same 10 functions at half their size reach
+  the goal, 40 functions pass it. That is 2x denser code in about 150 KB of the image,
+  not in the 19 MB.
+- The results near the cache size are not smooth (4/5 is better than 3/4): a few loops
+  are slightly larger than the cache, so small layout changes move the count. Treat single
+  ratios as plus or minus 0.1.
+- `count-arm-insns.py` without a trace installs its block hook only inside the counted
+  window and reports 1.5 to 4% fewer instructions than with a trace (F 9.05 against 9.39
+  per guest instruction, device 9.26). UNVERIFIED which is closer: the device counter may
+  leave out folded branches.

@@ -20,9 +20,12 @@ guest instructions/s; 15 fps needs 31.8 ms, a further 1.46x. Fetch stalls are no
 the time. Variant F (#38: E + lean vector + one call per VU0 operation, step `vu0`)
 measured 39.8 ms per frame on the device (#39): 2.24x, 9.37 M guest instructions/s, 9.3
 ARM instructions per guest instruction; 15 fps needs a further 1.25x. Instruction-cache
-misses did not move (128 K per frame, 45% of the time in fetch stalls). Next step is the
-owner's call: find which code takes the misses (a cache model on the emulator trace),
-then shrink or regroup the hot path, or a code generator of our own.
+misses did not move (128 K per frame, 45% of the time in fetch stalls). A cache model on
+the emulator trace (#40, section 12): a frame executes 361 KB of code, 24 times the cache;
+10 functions take half of the misses and 40 take 80%; regrouping cannot cut them by the
+45% needed, halving the size of those 10 can. The model fits Z and under-predicts F
+(0.56), cause not found. Next step is the owner's call: a device check of that gap, then
+denser code for the 10 to 40 worst functions.
 Update this line when the milestone or next step changes.
 
 Docs - read only what the task needs:
@@ -89,6 +92,10 @@ scripts/optimize-recomp.py --list <csv> [--steps entry,pc,calls,memory,locals,vu
                                          # rewrite the hot functions -> generated/recomp-opt (M2-NOTES.md section 9)
 ~/.venvs/armcount/bin/python scripts/count-arm-insns.py <elf> <snapshot> <frames> <counts.txt>
                                          # run the device ELF's replay in Unicorn, ARM instructions per address (~1 min)
+~/.venvs/armcount/bin/python scripts/count-arm-insns.py <elf> <snapshot> <frames> <counts.txt> <trace>
+                                         # same, and write the executed-block trace (180 to 320 MB)
+scripts/model-icache.py <elf> <trace>    # instruction-cache model: misses per function, hot-path size, what-ifs
+                                         # (ICACHE_KB=, ICACHE_WAYS=, ICACHE_POLICY=, DEVICE_MISSES=, WHATIF=0, TOP=; ~3 min)
 scripts/attribute-arm-insns.py <elf> <counts.txt> <frames>   # by guest opcode and helper (COUNTS=, TOP=, DETAIL=1)
 scripts/deploy-3dslink.sh [-s] build/3ds/pyrrhic-bench.3dsx <ip>   # be explicit: build/ holds several .3dsx
 ```
