@@ -710,3 +710,66 @@ Builds left ready (`build/3ds-variants/`): `Fperf2.3dsx` (F, new benchmark code,
 `build/3ds-f-probe`), `FOsperf.3dsx` (F at `-Os`, ELF in `build/3ds-f-os`, sources in
 `generated/recomp-opt-os`). `build/3ds-opt-ev` holds E + lean vector (sources in
 `generated/recomp-opt-ev`); `generated/recomp-opt` is F.
+
+## 14. Device check of the model (Old 3DS XL, 2026-12-02)
+
+Three runs: `Fperf2`, `FOsperf`, `Fperf2` with X held. Checksums match the PC run.
+
+| | F (`Fperf2`) | F at `-Os` | Change | Model change |
+|---|---|---|---|---|
+| Logic per frame | 39.25 ms | 43.47 ms | +10.7% | |
+| Instruction-cache misses per frame | 120,526 | 132,187 | **+9.7%** | +32% |
+| Instructions executed | 3,458,737 | 3,670,986 | +6.1% | +7.1% |
+| Program-counter changes | 149,508 | 286,617 | | 146 K, 283 K |
+| Mispredicted branches | 4,479 | 15,832 | | |
+| Fetch stall cycles | 4,763,596 | 5,339,243 | +12% | |
+
+- **The model gets the direction of the `-Os` change and three times its size**
+  (+23 K misses predicted, +11.7 K measured). Neither reading of section 13 holds: the
+  offset reading gave 152 K, the ratio reading 170 K.
+- **Layout alone moves the device and not the model**: `Fperf2` is F plus the sleds, the
+  same game code at other addresses. Device 128,209 to 120,526 (-6%, and 39.8 to
+  39.25 ms), model +0.5%.
+- The counter is repeatable: frames 1, 9, 17, 25, 33 of the every-frame run average
+  120,520 against 120,526 in the normal run. Frames differ more than in the model: 117 K
+  to 135 K after the first (107 K), no two-value alternation.
+- No hidden source: the 12 KB sled misses 0.2 to 2.3 times per pass and the synthetic
+  loops 1,000 to 10,000 times in 87 M to 390 M cycles (about 4 per millisecond, 150 per
+  frame). One outlier, unexplained: `fpu` in the first run, 297,853 misses and 38 ms
+  slower; the same binary gave 4,715 in the third run.
+- Geometry confirmed: 12 KB of straight code fits, 32 KB misses once per line (1,031 for
+  1,024 lines), and the manual allows 16, 32 or 64 KB.
+
+| Sled | Model | Device (three runs) | Cycles per pass |
+|---|---|---|---|
+| Straight line, 12 KB | 0 | 0.3, 0.2, 2.3 | 3,100 |
+| Straight line, 32 KB | 1,024 | 1,031, 1,031, 1,030 | 46,080 |
+| Every other line | 1,024 | **2,056**, 2,056, 2,056 | 87,737 |
+| Same, never-taken backward branch | 1,025 | 1,993, 2,048, 1,910 | 90,755 |
+| 1,023 calls of a leaf | 0 | 0.1, 0.9, 0.1 | 10,258 |
+
+- **Lines that are never executed are fetched, counted and paid for.** The skipped line
+  after each taken branch costs a full miss (43 cycles, as in the straight sled). This is
+  a source the trace cannot see. Mispredicted branches stay at 0.4 per pass, so it is not
+  the misprediction path of the counters.
+- The fourth sled does not separate its case: every line it skips also follows a taken
+  branch in the last word of a line, so it would read about 2,049 either way.
+- The rule is not found. The sled fits both "the fetch runs on past a taken branch" and
+  "a miss also loads the next line". Neither fits the builds (model / device):
+
+| Rule | Z | Z + vec | E | E + vec | F | `Fperf2` | F `-Os` | `-Os` change |
+|---|---|---|---|---|---|---|---|---|
+| Executed lines only | 1.05 | 1.10 | 0.74 | 0.66 | 0.56 | 0.60 | 0.72 | +32% |
+| 3 words past every block | 1.16 | 1.20 | 0.78 | 0.71 | 0.61 | 0.67 | 0.80 | +30% |
+| 7 words past every block | 1.24 | 1.31 | 0.84 | 0.77 | 0.68 | 0.72 | 0.94 | +44% |
+| A miss loads the next line too (`ICACHE_NEXT_LINE=1`) | 1.15 | 1.22 | 0.79 | 0.70 | 0.62 | 0.66 | 0.84 | +41% |
+| Device | | | | | | | | +9.7% |
+
+- Consequence for section 12: the function ranking and the what-if ratios are not
+  confirmed and their sizes should not be trusted; "plus or minus 0.1" understated it. What
+  stands from the device: 120 K misses at about 43 cycles are the 4.8 M fetch stall cycles
+  (45% of the frame), `-Os` on the hot functions is slower, and what lies after a taken
+  branch matters, so layout may be worth more than the 0.60 ceiling computed there
+  (UNVERIFIED).
+- Reports are in `generated/bench/` (`pyrrhic-bench-Fperf2.txt`, `-FOsperf.txt`,
+  `-Fperf2-miss.txt`).

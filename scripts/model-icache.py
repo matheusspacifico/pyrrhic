@@ -7,6 +7,7 @@ SIZE_KB = int(os.environ.get("ICACHE_KB", "16"))
 WAYS = int(os.environ.get("ICACHE_WAYS", "4"))
 POLICY = os.environ.get("ICACHE_POLICY", "rr")
 OVERFETCH = int(os.environ.get("ICACHE_OVERFETCH", "0"))
+NEXT_LINE = os.environ.get("ICACHE_NEXT_LINE", "0") != "0"
 DEVICE = float(os.environ.get("DEVICE_MISSES", "0"))
 SAMPLED = [int(x) for x in os.environ.get("SAMPLED_FRAMES", "0,8,16,24,32").split(",")]
 WHATIF = os.environ.get("WHATIF", "1") != "0"
@@ -158,6 +159,14 @@ def simulate(lines, sizeKb, ways, policy, wantMisses=False):
         else:
             s.pop()
             s.insert(0, line)
+        if NEXT_LINE:
+            s = sets[(line + 1) & mask]
+            if line + 1 not in s:
+                if v < UNCOUNTED:
+                    add(k)
+                if len(s) >= ways:
+                    s.pop()
+                s.insert(0, line + 1)
     return missed
 
 def perFrame(missed, frameEnds):
